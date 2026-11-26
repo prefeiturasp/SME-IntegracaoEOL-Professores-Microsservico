@@ -533,6 +533,11 @@ class ContratoExterno(models.Model):
         db_constraint=False,
     )
     codigo_tipo_funcao = models.IntegerField()
+    codigo_funcao_externo = models.IntegerField(null=True, blank=True)
+    dc_funcao_externo = models.CharField(max_length=100, null=True, blank=True)
+    dc_tipo_funcionario_externo = models.CharField(
+        max_length=100, null=True, blank=True
+    )
     codigo_unidade_educacao = models.CharField(max_length=20)
     dt_cancelamento = models.DateField(null=True, blank=True)
     codigo_motivo_desligamento = models.IntegerField(null=True, blank=True)
