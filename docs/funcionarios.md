@@ -33,6 +33,18 @@ ativos associados ao servidor. O retorno é consolidado para preservar os
 dados de cargo base, cargo sobreposto e função atividade sem recompor essas
 relações em tempo de resposta.
 
+## Contratos externos ativos
+
+A consulta `GET /api/v1/funcionarios/{cpf}/contratos-externos-ativos/`
+retorna contratos da pessoa nas funções externas informadas em
+`cd_funcao_externa`. São considerados ativos os contratos sem motivo de
+desligamento; a data de cancelamento não é usada como filtro nessa consulta.
+
+Cada contrato gera um item com a identificação da pessoa, unidade educacional,
+função e as descrições `dc_funcao_externo` e `dc_tipo_funcionario_externo`.
+As descrições podem ser nulas. Uma mesma função pode aparecer em mais de um
+contrato; sem contratos elegíveis, a consulta retorna uma lista vazia.
+
 ## Conecta Formação
 
 Os contratos do Conecta Formação usam os perfis do sistema correspondente no
