@@ -4,7 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from apps.core.utils import (
     fmt_br,
@@ -26,6 +26,33 @@ from apps.professores.models import (
 
 _CD_MOTIVO_DISPONIBILIZACAO = 34
 _CD_MOTIVO_DISPONIBILIZACAO_EXTERNO_FIM_ANO_LETIVO = 3
+
+
+def obter_contratos_externos(
+    cpf: str, codigos_funcoes_externas: list[int]
+) -> QuerySet[ContratoExterno]:
+    """Consulta contratos pelo CPF e pelas funções externas informadas.
+
+    Retorna contratos sem motivo de desligamento, independentemente
+    da data de cancelamento.
+
+    Args:
+        cpf: CPF da pessoa, com 11 dígitos sem pontuação.
+        codigos_funcoes_externas: Códigos das funções externas consultadas.
+
+    Returns:
+        QuerySet de contratos ordenados pelo código, com a pessoa relacionada
+        carregada na mesma consulta.
+    """
+    return (
+        ContratoExterno.objects.filter(
+            pessoa__cpf=cpf,
+            codigo_funcao_externo__in=codigos_funcoes_externas,
+            codigo_motivo_desligamento__isnull=True,
+        )
+        .select_related("pessoa")
+        .order_by("codigo_contrato")
+    )
 
 
 def _filtrar_localizacao(qs: Any, ue_id: str | None) -> Any:

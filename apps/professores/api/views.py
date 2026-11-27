@@ -1,7 +1,12 @@
 """Views do domínio de professores."""
 
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+)
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -14,6 +19,8 @@ from apps.professores.serializers import (
     AtribuicaoTurmaSerializer,
     AutoCompleteSerializer,
     BuscaProfessorPorRfQuerySerializer,
+    ContratoExternoFiltroSerializer,
+    ContratoExternoSerializer,
     DisciplinaTurmaAtribuidaUeSerializer,
     NomePorRFSerializer,
     ProfessorAtribuicaoTurmaDiscSerializer,
@@ -29,6 +36,105 @@ from apps.professores.serializers import (
 
 _TAG_PROF = ["Professores"]
 _TAG_TITULAR = ["Professores Titulares"]
+
+
+class ContratosExternosView(APIView):
+    """Lista contratos externos ativos de um CPF para as funções informadas."""
+
+    @extend_schema(
+        tags=["Funcionarios"],
+        summary="Obter contratos externos ativos por CPF e funções externas",
+        description=(
+            "Retorna os contratos externos do CPF informado, sem motivo "
+            "de desligamento e vinculados a uma das funções solicitadas, "
+            "independentemente da data de cancelamento. Cada contrato "
+            "gera um item; funções podem se repetir."
+        ),
+        parameters=[
+            OpenApiParameter(
+                "cpf",
+                str,
+                OpenApiParameter.PATH,
+                description="CPF com 11 dígitos, sem pontuação.",
+            ),
+            OpenApiParameter(
+                "cd_funcao_externa",
+                {
+                    "type": "array",
+                    "example": [],
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000,
+                },
+                OpenApiParameter.QUERY,
+                required=True,
+                style="form",
+                explode=True,
+                description=(
+                    "Códigos das funções externas. Informe de 1 a 1000 "
+                    "códigos repetindo o parâmetro: "
+                    "cd_funcao_externa=1&cd_funcao_externa=7."
+                ),
+            ),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=ContratoExternoSerializer(many=True),
+                description="Contratos encontrados, ou lista vazia.",
+                examples=[
+                    OpenApiExample(
+                        "Contrato externo",
+                        value={
+                            "pessoa_id": 123,
+                            "cpf": "01234567890",
+                            "nome": "Nome da pessoa",
+                            "ue_codigo": "000532",
+                            "funcao": 1,
+                            "dc_funcao_externo": "Descrição da função",
+                            "dc_tipo_funcionario_externo": "Descrição do tipo",
+                        },
+                        response_only=True,
+                    ),
+                ],
+            ),
+            400: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="CPF ou códigos de funções inválidos.",
+            ),
+        },
+    )
+    def get(self, request: Request, cpf: str) -> Response:
+        """Valida o CPF e retorna seus contratos externos elegíveis.
+
+        Args:
+            request: Requisição com os códigos em ``cd_funcao_externa``.
+            cpf: CPF da pessoa informado no caminho da consulta.
+
+        Returns:
+            Resposta HTTP com a lista de contratos encontrados.
+
+        Raises:
+            ValidationError: Quando o CPF ou os códigos de funções
+                não atendem aos critérios de validação.
+        """
+        filtro = ContratoExternoFiltroSerializer(
+            data={
+                "cpf": cpf,
+                "cd_funcao_externa": request.query_params.getlist(
+                    "cd_funcao_externa"
+                ),
+            }
+        )
+        filtro.is_valid(raise_exception=True)
+        contratos = services.obter_contratos_externos(**filtro.validated_data)
+        serializer = ContratoExternoSerializer(
+            contratos, many=True, context={"request": request}
+        )
+        return Response(serializer.data)
 
 
 class BuscaProfessoresView(APIView):

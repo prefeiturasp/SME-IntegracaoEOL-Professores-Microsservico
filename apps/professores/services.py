@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from django.db.models import QuerySet
+
 from apps.professores import repositories
+from apps.professores.models import ContratoExterno
 
 
 @dataclass(frozen=True)
@@ -13,6 +16,21 @@ class ResultadoServico:
 
     payload: Any
     status_code: int = 200
+
+
+def obter_contratos_externos(
+    cpf: str, codigos_funcoes_externas: list[int]
+) -> QuerySet[ContratoExterno]:
+    """Retorna contratos externos para o CPF e as funções informadas.
+
+    Args:
+        cpf: CPF da pessoa, com 11 dígitos sem pontuação.
+        codigos_funcoes_externas: Códigos das funções externas consultadas.
+
+    Returns:
+        QuerySet de contratos sem motivo de desligamento.
+    """
+    return repositories.obter_contratos_externos(cpf, codigos_funcoes_externas)
 
 
 def buscar_professores_escola(
