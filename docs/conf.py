@@ -16,7 +16,7 @@ django.setup()
 
 project = "SME-IntegracaoEOL-Professores-Microsservico"
 author = "SME"
-release = "0.1.0"
+release = "1.3.0"
 language = "pt_BR"
 
 extensions = [
