@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from django.db.models import QuerySet
+
 from apps.professores import repositories
+from apps.professores.models import ContratoExterno
 
 
 @dataclass(frozen=True)
@@ -13,6 +16,21 @@ class ResultadoServico:
 
     payload: Any
     status_code: int = 200
+
+
+def obter_contratos_externos(
+    cpf: str, codigos_funcoes_externas: list[int]
+) -> QuerySet[ContratoExterno]:
+    """Retorna contratos externos para o CPF e as funções informadas.
+
+    Args:
+        cpf: CPF da pessoa, com 11 dígitos sem pontuação.
+        codigos_funcoes_externas: Códigos das funções externas consultadas.
+
+    Returns:
+        QuerySet de contratos sem motivo de desligamento.
+    """
+    return repositories.obter_contratos_externos(cpf, codigos_funcoes_externas)
 
 
 def buscar_professores_escola(
@@ -192,6 +210,41 @@ def buscar_por_rf_dre_ue(
         Dados encontrados ou ``None`` quando não houver resultado.
     """
     return repositories.buscar_por_rf_dre_ue(
+        codigo_rf,
+        ano_letivo,
+        ue_id=ue_id,
+        buscar_outros_cargos=buscar_outros_cargos,
+    )
+
+
+def buscar_professor_por_rf(
+    codigo_rf: str,
+    ano_letivo: int,
+    dre_id: str | None = None,
+    ue_id: str | None = None,
+    buscar_outros_cargos: bool = False,
+    tipo_busca: str | None = None,
+) -> dict | None:
+    """Seleciona uma das buscas existentes, preservando suas regras.
+
+    Args:
+        codigo_rf: Registro funcional ou CPF recebido na consulta.
+        ano_letivo: Ano letivo de referência.
+        dre_id: DRE recebida no contrato atual, usada para selecionar a busca.
+        ue_id: UE opcional da consulta com localização.
+        buscar_outros_cargos: Filtro interpretado pela consulta selecionada.
+        tipo_busca: ``rf`` ou ``rf_dre_ue``; omitido, usa a localização.
+
+    Returns:
+        Dados da consulta original ou ``None`` quando não encontrados.
+    """
+    if tipo_busca is None:
+        tipo_busca = "rf_dre_ue" if dre_id or ue_id else "rf"
+    if tipo_busca == "rf":
+        return buscar_professor_com_atribuicao_aula_ano_letivo(
+            codigo_rf, ano_letivo
+        )
+    return buscar_por_rf_dre_ue(
         codigo_rf,
         ano_letivo,
         ue_id=ue_id,

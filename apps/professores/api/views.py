@@ -1,7 +1,12 @@
 """Views do domínio de professores."""
 
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+)
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -13,6 +18,9 @@ from apps.professores.serializers import (
     AtribuicaoStatusSerializer,
     AtribuicaoTurmaSerializer,
     AutoCompleteSerializer,
+    BuscaProfessorPorRfQuerySerializer,
+    ContratoExternoFiltroSerializer,
+    ContratoExternoSerializer,
     DisciplinaTurmaAtribuidaUeSerializer,
     NomePorRFSerializer,
     ProfessorAtribuicaoTurmaDiscSerializer,
@@ -28,6 +36,105 @@ from apps.professores.serializers import (
 
 _TAG_PROF = ["Professores"]
 _TAG_TITULAR = ["Professores Titulares"]
+
+
+class ContratosExternosView(APIView):
+    """Lista contratos externos ativos de um CPF para as funções informadas."""
+
+    @extend_schema(
+        tags=["Funcionarios"],
+        summary="Obter contratos externos ativos por CPF e funções externas",
+        description=(
+            "Retorna os contratos externos do CPF informado, sem motivo "
+            "de desligamento e vinculados a uma das funções solicitadas, "
+            "independentemente da data de cancelamento. Cada contrato "
+            "gera um item; funções podem se repetir."
+        ),
+        parameters=[
+            OpenApiParameter(
+                "cpf",
+                str,
+                OpenApiParameter.PATH,
+                description="CPF com 11 dígitos, sem pontuação.",
+            ),
+            OpenApiParameter(
+                "cd_funcao_externa",
+                {
+                    "type": "array",
+                    "example": [],
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000,
+                },
+                OpenApiParameter.QUERY,
+                required=True,
+                style="form",
+                explode=True,
+                description=(
+                    "Códigos das funções externas. Informe de 1 a 1000 "
+                    "códigos repetindo o parâmetro: "
+                    "cd_funcao_externa=1&cd_funcao_externa=7."
+                ),
+            ),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=ContratoExternoSerializer(many=True),
+                description="Contratos encontrados, ou lista vazia.",
+                examples=[
+                    OpenApiExample(
+                        "Contrato externo",
+                        value={
+                            "pessoa_id": 123,
+                            "cpf": "01234567890",
+                            "nome": "Nome da pessoa",
+                            "ue_codigo": "000532",
+                            "funcao": 1,
+                            "dc_funcao_externo": "Descrição da função",
+                            "dc_tipo_funcionario_externo": "Descrição do tipo",
+                        },
+                        response_only=True,
+                    ),
+                ],
+            ),
+            400: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="CPF ou códigos de funções inválidos.",
+            ),
+        },
+    )
+    def get(self, request: Request, cpf: str) -> Response:
+        """Valida o CPF e retorna seus contratos externos elegíveis.
+
+        Args:
+            request: Requisição com os códigos em ``cd_funcao_externa``.
+            cpf: CPF da pessoa informado no caminho da consulta.
+
+        Returns:
+            Resposta HTTP com a lista de contratos encontrados.
+
+        Raises:
+            ValidationError: Quando o CPF ou os códigos de funções
+                não atendem aos critérios de validação.
+        """
+        filtro = ContratoExternoFiltroSerializer(
+            data={
+                "cpf": cpf,
+                "cd_funcao_externa": request.query_params.getlist(
+                    "cd_funcao_externa"
+                ),
+            }
+        )
+        filtro.is_valid(raise_exception=True)
+        contratos = services.obter_contratos_externos(**filtro.validated_data)
+        serializer = ContratoExternoSerializer(
+            contratos, many=True, context={"request": request}
+        )
+        return Response(serializer.data)
 
 
 class BuscaProfessoresView(APIView):
@@ -369,12 +476,96 @@ class ObterNomePeloRFView(APIView):
         return HttpResponse(nome, content_type="text/plain")
 
 
+class BuscaProfessorPorRfView(APIView):
+    """Expõe um contrato único para as consultas existentes por RF."""
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Buscar professor por RF e ano letivo",
+        description=(
+            "Localiza uma pessoa pelo RF informado e devolve somente seu "
+            "identificador e nome quando ela atende aos critérios da busca. "
+            "Mesmo que existam várias atribuições, retorna um único objeto; "
+            "não lista turmas, cargos ou unidades.\n\n"
+            "**Busca simples (`tipo_busca=rf`):** exige atribuição de aula "
+            "não cancelada, iniciada até hoje, cuja disponibilização esteja "
+            "em aberto ou tenha ocorrido no ano informado. O ano se refere "
+            "à disponibilização, não ao ano da atribuição. Não aplica DRE, "
+            "UE ou outros cargos e não busca contratos externos.\n\n"
+            "**Busca com localização (`tipo_busca=rf_dre_ue`):** exige "
+            "atribuição não cancelada no ano informado e, se preenchida, na "
+            "UE indicada. Com `buscar_outros_cargos=true`, ignora o filtro "
+            "de UE; isso não inclui automaticamente servidores sem aula. "
+            "Se não encontrar atribuição, trata o identificador como CPF "
+            "e procura contrato externo não cancelado, sem filtro de ano "
+            "ou localização. A DRE é aceita, mas não filtra a consulta.\n\n"
+            "O tipo explícito prevalece. Sem tipo, DRE ou UE selecionam a "
+            "busca com localização; sem ambos, usa a busca simples. "
+            "Retorna 200 com `codigo_rf` e `nome`, ou 204 sem corpo quando "
+            "não há correspondência. Substitui BuscarPorRf e BuscarPorRfDreUe "
+            "preservando os comportamentos atuais."
+        ),
+        parameters=[BuscaProfessorPorRfQuerySerializer],
+        responses={200: NomePorRFSerializer, 204: None, 400: dict},
+    )
+    def get(
+        self, request: Request, codigo_rf: str, ano_letivo: int
+    ) -> Response:
+        """Localiza um professor pelos critérios de atribuição da busca.
+
+        Recebe um RF e devolve somente identificador e nome, uma única vez,
+        mesmo quando há várias atribuições. Não retorna cargos, turmas ou UEs.
+
+        No tipo ``rf``, exige aula não cancelada e iniciada até hoje, com
+        disponibilização nula ou no ano informado. O ano não restringe o ano
+        de atribuição. Localização e outros cargos não alteram essa busca.
+
+        No tipo ``rf_dre_ue``, exige aula não cancelada no ano de atribuição
+        informado. Filtra UE, exceto com ``buscar_outros_cargos=true``, que
+        retira esse recorte sem passar a incluir servidores sem aula. Se não
+        encontrar atribuição, procura contrato externo não cancelado pelo CPF,
+        sem exigir ano ou localização. A DRE não é aplicada pela consulta.
+
+        O tipo explícito prevalece. Se omitido, a presença de DRE ou UE escolhe
+        ``rf_dre_ue``; sem localização, usa ``rf``. Ausência de correspondência
+        retorna 204 sem corpo; correspondência retorna 200 com RF/CPF e nome.
+
+        Args:
+            request: Requisição com localização, outros cargos e tipo de busca.
+            codigo_rf: Registro funcional ou CPF recebido na consulta.
+            ano_letivo: Ano letivo positivo.
+
+        Returns:
+            Resultado, ausência de conteúdo ou erro de validação.
+        """
+        if not codigo_rf.strip() or ano_letivo < 1:
+            return Response(
+                {"detail": "É necessário informar o RF e o ano letivo."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        filtros = BuscaProfessorPorRfQuerySerializer(data=request.query_params)
+        filtros.is_valid(raise_exception=True)
+        resultado = services.buscar_professor_por_rf(
+            codigo_rf, ano_letivo, **filtros.validated_data
+        )
+        if resultado is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(resultado)
+
+
 class BuscarPorRfAnoLetivoView(APIView):
     """Retorna dados do professor com atribuicao de aula por ano letivo."""
 
     @extend_schema(
         tags=_TAG_PROF,
         summary="Buscar professor com atribuicao de aula por ano letivo.",
+        deprecated=True,
+        description=(
+            "Depreciado. Use GET /api/v1/professores/{codigo_rf}/"
+            "anos_letivos/{ano_letivo}/?tipo_busca=rf. O contrato novo reúne "
+            "as buscas com filtros opcionais e reutiliza a mesma consulta, "
+            "preservando suas regras. Esta rota continua compatível."
+        ),
         parameters=[
             OpenApiParameter("codigo_rf", str, OpenApiParameter.PATH),
             OpenApiParameter("ano_letivo", int, OpenApiParameter.PATH),
@@ -384,12 +575,17 @@ class BuscarPorRfAnoLetivoView(APIView):
     def get(
         self, request: Request, codigo_rf: str, ano_letivo: int
     ) -> Response:
-        """Retorna dados do professor com atribuicao de aula por ano letivo.
+        """Busca identificador e nome do professor com atribuição de aula.
+
+        Consulta atribuições não canceladas, iniciadas até a data atual e com
+        disponibilização nula ou no ano informado. Esta busca não filtra pelo
+        ano da atribuição, por DRE, por UE ou pelo parâmetro de outros cargos.
+        Não executa fallback de contrato externo quando não encontra aula.
 
         Args:
             request: Requisição HTTP recebida pela API.
             codigo_rf: Registro funcional do professor ou servidor consultado.
-            ano_letivo: Ano letivo usado para filtrar vínculos e atribuições.
+            ano_letivo: Ano de referência para a disponibilização das aulas.
 
         Returns:
             Resposta HTTP com o resultado da operação.
@@ -408,6 +604,13 @@ class BuscarPorRfDreUeView(APIView):
     @extend_schema(
         tags=_TAG_PROF,
         summary="Buscar professor por RF, DRE e UE",
+        deprecated=True,
+        description=(
+            "Depreciado. Use GET /api/v1/professores/{codigo_rf}/"
+            "anos_letivos/{ano_letivo}/?tipo_busca=rf_dre_ue, inclusive sem "
+            "DRE/UE. O contrato novo reúne as buscas e reutiliza a mesma "
+            "consulta, preservando suas regras. Esta rota continua compatível."
+        ),
         parameters=[
             OpenApiParameter("codigo_rf", str, OpenApiParameter.PATH),
             OpenApiParameter("ano_letivo", int, OpenApiParameter.PATH),
@@ -429,12 +632,18 @@ class BuscarPorRfDreUeView(APIView):
     def get(
         self, request: Request, codigo_rf: str, ano_letivo: int
     ) -> Response:
-        """Retorna dados do professor por registro funcional.
+        """Busca identificador e nome por RF e ano de atribuição.
+
+        Restringe atribuições não canceladas à UE informada, exceto quando
+        ``buscar_outros_cargos=true`` remove esse recorte. A DRE recebida não
+        é aplicada pela consulta atual. Na ausência de atribuição, busca um
+        contrato externo não cancelado pelo CPF, sem filtro de ano ou
+        localização.
 
         Args:
             request: Requisição HTTP recebida pela API.
-            codigo_rf: Registro funcional do professor ou servidor consultado.
-            ano_letivo: Ano letivo usado para filtrar vínculos e atribuições.
+            codigo_rf: RF do professor ou CPF usado no fallback externo.
+            ano_letivo: Ano usado no filtro de atribuições de aula.
 
         Returns:
             Resposta HTTP com o resultado da operação.

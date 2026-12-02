@@ -3,6 +3,56 @@
 from rest_framework import serializers
 
 
+class ContratoExternoFiltroSerializer(serializers.Serializer):
+    """Valida o CPF sem converter ou remover zeros à esquerda."""
+
+    cpf = serializers.RegexField(r"\A[0-9]{11}\Z", trim_whitespace=False)
+    cd_funcao_externa = serializers.ListField(
+        source="codigos_funcoes_externas",
+        child=serializers.IntegerField(min_value=1, max_value=2147483647),
+        allow_empty=False,
+        max_length=1000,
+        help_text="Informe de 1 a 1000 códigos de funções externas.",
+    )
+
+
+class ContratoExternoSerializer(serializers.Serializer):
+    """Serializa os dados de um contrato externo."""
+
+    pessoa_id = serializers.IntegerField()
+    cpf = serializers.CharField(source="pessoa.cpf")
+    nome = serializers.CharField(source="pessoa.nome")
+    ue_codigo = serializers.CharField(source="codigo_unidade_educacao")
+    funcao = serializers.IntegerField(source="codigo_funcao_externo")
+    dc_funcao_externo = serializers.CharField(
+        allow_null=True,
+        allow_blank=True,
+        help_text="Descrição da função externa.",
+    )
+    dc_tipo_funcionario_externo = serializers.CharField(
+        allow_null=True,
+        allow_blank=True,
+        help_text="Descrição do tipo de funcionário externo.",
+    )
+
+
+class BuscaProfessorPorRfQuerySerializer(serializers.Serializer):
+    """Valida filtros da busca unificada sem alterar as consultas atuais."""
+
+    dre_id = serializers.CharField(required=False, max_length=20)
+    ue_id = serializers.CharField(required=False, max_length=20)
+    buscar_outros_cargos = serializers.BooleanField(default=False)
+    tipo_busca = serializers.ChoiceField(
+        choices=("rf", "rf_dre_ue"),
+        required=False,
+        help_text=(
+            "rf seleciona BuscarPorRf; rf_dre_ue seleciona BuscarPorRfDreUe, "
+            "inclusive sem filtros. Se omitido, DRE/UE selecionam rf_dre_ue; "
+            "sem localização, usa rf."
+        ),
+    )
+
+
 class ProfessorEscolaSerializer(serializers.Serializer):
     """Serializa dados de professor em unidade educacional."""
 

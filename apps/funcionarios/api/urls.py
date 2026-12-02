@@ -26,6 +26,7 @@ from apps.funcionarios.api.views import (
     UsuariosConectaFormacaoView,
     UsuariosSGPView,
 )
+from apps.professores.api.views import ContratosExternosView
 
 _BASE_ACESSOS = "professores/acessos"
 _BASE_ESCOLAS = "professores/escolas"
@@ -33,6 +34,11 @@ _BASE_FUNCIONARIOS = "professores/funcionarios"
 _BASE_PERFIS = "professores/perfis"
 
 urlpatterns = [
+    path(
+        "funcionarios/<str:cpf>/contratos-externos-ativos/",
+        ContratosExternosView.as_view(),
+        name="funcionarios-contratos-externos-ativos",
+    ),
     path(
         "funcionarios/",
         BuscarFuncionariosView.as_view(),
