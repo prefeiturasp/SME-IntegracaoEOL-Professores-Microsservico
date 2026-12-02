@@ -14,3 +14,17 @@ class Cargo(models.Model):
         app_label = "cargos"
         db_table = "cargo"
         managed = False
+
+
+class CargoConcurso(models.Model):
+    """Representa cargo relacionado ao tipo de concurso."""
+
+    codigo = models.IntegerField()
+    descricao = models.CharField(max_length=40, null=True, blank=True)
+    numero_processo = models.IntegerField()
+    cargo = models.IntegerField()
+
+    class Meta:
+        app_label = "cargos"
+        db_table = "cargo_concurso"
+        managed = False
