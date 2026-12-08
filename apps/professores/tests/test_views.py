@@ -1,18 +1,21 @@
 """Testes das views do domínio de professores."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
+from django.utils import timezone
 
 from apps.professores.models import (
     AtribuicaoAula,
     CargoBaseServidor,
+    UsuarioEolServidor,
 )
 from conftest import date_to_ticks
 
 pytestmark = pytest.mark.django_db
 
 _BASE = "/api/v1"
+_URL_USUARIO_EOL = f"{_BASE}/professores/servidores/buscar-usuario-eol/"
 
 _TICK_2024_02_02 = date_to_ticks(date(2024, 2, 2))
 _TICK_2024_01_31 = date_to_ticks(date(2024, 1, 31))
@@ -1213,7 +1216,7 @@ class TestE01AdministradorSgpEscola:
     def test_retorna_lista_de_rfs_da_escola(self, client, administradores):
         """Deve retornar lista de RFs da escola."""
         res = client.get(f"{_BASE}/professores/escolas/019251/administrador-sgp")
-        
+
         assert res.status_code == 200
         assert isinstance(res.data, list)
         assert len(res.data) == 2
@@ -1225,7 +1228,7 @@ class TestE01AdministradorSgpEscola:
     ):
         """Deve retornar lista vazia quando escola não tem administradores."""
         res = client.get(f"{_BASE}/professores/escolas/999999/administrador-sgp")
-        
+
         assert res.status_code == 200
         assert res.data == []
 
@@ -1234,18 +1237,276 @@ class TestE01AdministradorSgpEscola:
     ):
         """Deve aceitar código UE com zeros à esquerda."""
         res = client.get(f"{_BASE}/professores/escolas/019251/administrador-sgp")
-        
+
         assert res.status_code == 200
         assert len(res.data) == 2
 
     def test_escola_sem_dados_retorna_vazio(self, client, db):
         """Deve retornar lista vazia quando não há dados sincronizados."""
         res = client.get(f"{_BASE}/professores/escolas/108500/administrador-sgp")
-        
+
         assert res.status_code == 200
         assert res.data == []
 
     def test_sem_api_key_retorna_403(self, anon):
         """Verifica bloqueio sem API key."""
         res = anon.get(f"{_BASE}/professores/escolas/019251/administrador-sgp")
+        assert res.status_code == 403
+
+
+class TestBuscaUsuarioEol:
+    """Teste a consulta dos dados pessoais e funcionais do servidor."""
+
+    @pytest.fixture
+    def usuario_eol(self):
+        """Crie os registros funcionais utilizados nas consultas."""
+        dados = {
+            "codigo_servidor": 100,
+            "codigo_rf": "0012345",
+            "nome": "Ana Silva",
+            "cpf": "00123456789",
+            "cargo_id": 200,
+            "cargo_base_id": 200,
+            "cargo_base": 32,
+            "tipo_escola_cargo_base": 1,
+            "tipo_unidade_educacao_base": 1,
+            "codigo_componente_curricular": 138,
+        }
+
+        UsuarioEolServidor.objects.create(
+            **dados,
+            tipo_laudo="R",
+            cargo_sobreposto_id=300,
+            cargo_sobreposto_objeto_id=300,
+            codigo_cargo_sobreposto=337,
+            codigo_cargo_sobreposto_referencia=337,
+            tipo_escola_cargo_sobreposto=2,
+            tipo_unidade_educacao_sobre=1,
+            codigo_funcao_atividade=15,
+            tipo_escola_funcao_atividade=1,
+            tipo_unidade_educacao_funcao_atividade=1,
+            data_atribuicao=timezone.make_aware(
+                datetime(2026, 2, 1, 8, 30, 0, 123000),
+            ),
+        )
+
+        UsuarioEolServidor.objects.create(
+            **{
+                **dados,
+                "cargo_id": 201,
+                "cargo_base_id": 201,
+                "codigo_componente_curricular": None,
+            }
+        )
+
+        UsuarioEolServidor.objects.create(
+            **{
+                **dados,
+                "codigo_servidor": 101,
+                "codigo_rf": "0012346",
+                "cpf": "00123456780",
+            }
+        )
+
+    @pytest.mark.parametrize(
+        "identificador",
+        [
+            {"codigo_servidor": 100},
+            {"codigo_rf": "0012345"},
+            {"cpf": "00123456789"},
+        ],
+    )
+    def test_retorna_usuario(self, client, usuario_eol, identificador):
+        """Verifique os dados retornados pelo identificador informado."""
+        res = client.get(_URL_USUARIO_EOL, identificador)
+
+        assert res.status_code == 200
+
+        dados = res.data
+
+        assert dados["CodigoServidor"] == 100
+        assert dados["CodigoRf"] == "0012345"
+        assert dados["Nome"] == "Ana Silva"
+        assert dados["Cpf"] == "00123456789"
+        assert dados["TipoLaudo"] == "R"
+        assert dados["EhProfessorReadaptado"] is True
+        assert dados["PossuiAfastamentoDefinitivo"] is False
+        assert dados["PossuiLaudoAtivo"] is True
+        assert dados["LaudoEhValido"] is True
+        assert dados["EhProfessorSgp"] is True
+        assert dados["EhProfessorEmei"] is True
+        assert dados["PossuiCargoEmEmei"] is False
+        assert dados["PossuiCargoSobrePostoEmEmei"] is True
+        assert dados["DataCessasaoLaudo"] is None
+        assert dados["FuncoesAtividade"] == []
+        assert dados["FuncoesExternas"] == []
+        assert "Senha" not in dados
+
+        assert len(dados["Cargos"]) == 2
+        assert len(dados["CargosSobrePosto"]) == 1
+
+        cargo = dados["Cargos"][0]
+
+        assert cargo["Id"] == 200
+        assert cargo["Codigo"] == 32
+        assert cargo["TipoEscola"] == 1
+        assert cargo["TipoUnidadeEducacao"] == 1
+        assert cargo["CodigoComponenteCurricular"] == 138
+        assert cargo["CodigoCargoSobrePostoReferencia"] == 337
+        assert cargo["PossuiCargoSobrePosto"] is True
+        assert cargo["PossuiFuncaoAtividade"] is True
+        assert cargo["EhCargoSgp"] is True
+        assert cargo["EhCargoEmei"] is False
+        assert cargo["DataAtribuicao"] == "2026-02-01T08:30:00.123"
+
+        funcao = cargo["FuncaoAtividade"]
+
+        assert funcao["Codigo"] == 15
+        assert funcao["TipoEscola"] == 1
+        assert funcao["TipoUnidadeEducacao"] == 1
+
+        sobreposto = dados["CargosSobrePosto"][0]
+
+        assert sobreposto["Id"] == 300
+        assert sobreposto["Codigo"] == 337
+        assert sobreposto["EhCargoEmei"] is True
+        assert sobreposto["EhCargoSgp"] is False
+        assert sobreposto["PossuiCargoSobrePosto"] is False
+        assert sobreposto["FuncaoAtividade"] is None
+
+        segundo_cargo = dados["Cargos"][1]
+
+        assert segundo_cargo["Id"] == 201
+        assert segundo_cargo["CodigoComponenteCurricular"] == 0
+        assert segundo_cargo["FuncaoAtividade"] is None
+        assert segundo_cargo["DataAtribuicao"] is None
+
+    @pytest.mark.parametrize(
+        "identificadores",
+        [
+            {},
+            {"codigo_servidor": -1},
+            {"codigo_servidor": "invalido"},
+            {"codigo_servidor": 2147483648},
+            {"codigo_rf": ""},
+            {"codigo_rf": "12345678"},
+            {"cpf": ""},
+            {"cpf": "123"},
+            {"cpf": "abcdefghijk"},
+            {"cpf": "123.456.789-00"},
+            {"codigo_servidor": 100, "codigo_rf": "0012345"},
+            {"codigo_servidor": 100, "cpf": "00123456789"},
+            {"codigo_rf": "0012345", "cpf": "00123456789"},
+            {
+                "codigo_servidor": 100,
+                "codigo_rf": "0012345",
+                "cpf": "00123456789",
+            },
+        ],
+    )
+    def test_identificadores_invalidos(self, client, identificadores):
+        """Verifique a rejeição dos identificadores inválidos."""
+        res = client.get(_URL_USUARIO_EOL, identificadores)
+
+        assert res.status_code == 400
+
+    @pytest.mark.parametrize(
+        "parametro",
+        [
+            "cargo_id",
+            "codigo_componente_curricular",
+            "codigo_funcao_atividade",
+        ],
+    )
+    def test_parametros_invalidos(self, client, parametro):
+        """Verifique a rejeição dos parâmetros não suportados."""
+        res = client.get(
+            _URL_USUARIO_EOL,
+            {
+                "codigo_servidor": 100,
+                parametro: 200,
+            },
+        )
+
+        assert res.status_code == 400
+
+    @pytest.mark.parametrize(
+        "identificador",
+        [
+            {"codigo_servidor": 999},
+            {"codigo_rf": "9999999"},
+            {"cpf": "99999999999"},
+        ],
+    )
+    def test_sem_resultado(self, client, identificador):
+        """Verifique a resposta sem registros correspondentes."""
+        res = client.get(_URL_USUARIO_EOL, identificador)
+
+        assert res.status_code == 204
+
+    def test_codigo_servidor_zero(self, client):
+        """Verifique a resposta para o código de servidor zero."""
+        res = client.get(
+            _URL_USUARIO_EOL,
+            {"codigo_servidor": 0},
+        )
+
+        assert res.status_code == 200
+
+        dados = res.data
+
+        assert dados["CodigoServidor"] == 0
+        assert dados["CodigoRf"] is None
+        assert dados["Cargos"] == []
+        assert dados["CargosSobrePosto"] == []
+        assert dados["PossuiLaudoAtivo"] is False
+
+    def test_usuario_sem_cargos_validos(self, client):
+        UsuarioEolServidor.objects.create(
+            codigo_servidor=100,
+            codigo_rf="0012345",
+            cargo_id=0,
+            cargo_base_id=0,
+            cargo_base=32,
+            cargo_sobreposto_id=0,
+            cargo_sobreposto_objeto_id=0,
+        )
+
+        res = client.get(
+            _URL_USUARIO_EOL,
+            {"codigo_servidor": 100},
+        )
+
+        assert res.status_code == 200
+        assert res.data["Cargos"] == []
+        assert res.data["CargosSobrePosto"] == []
+        assert res.data["PossuiLaudoAtivo"] is False
+
+    def test_cpf_com_multiplos_vinculos(self, client, usuario_eol):
+        """Verifique a rejeição de identificações funcionais distintas."""
+        UsuarioEolServidor.objects.create(
+            codigo_servidor=102,
+            codigo_rf="0012347",
+            cpf="00123456789",
+            cargo_id=300,
+            cargo_base_id=300,
+            cargo_base=32,
+        )
+
+        res = client.get(
+            _URL_USUARIO_EOL,
+            {"cpf": "00123456789"},
+        )
+
+        assert res.status_code == 409
+
+    def test_sem_api_key_retorna_403(self, anon, settings):
+        """Verifique o bloqueio de requisições sem API key."""
+        settings.API_KEY = "test-key"
+
+        res = anon.get(
+            _URL_USUARIO_EOL,
+            {"codigo_servidor": 100},
+        )
+
         assert res.status_code == 403

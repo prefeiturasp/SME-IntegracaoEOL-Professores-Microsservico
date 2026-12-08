@@ -22,6 +22,7 @@ from apps.professores.models import (
     Professor,
     ProfessorEscolaAno,
     TurmaAtribuidaUe,
+    UsuarioEolServidor,
 )
 
 _CD_MOTIVO_DISPONIBILIZACAO = 34
@@ -1577,3 +1578,43 @@ def titulares_por_ue(
         for aa in aa_qs
     ]
     return _normalizar_titulares(_remover_titulares_duplicados(resultado))
+
+
+def buscar_usuario_eol(
+    codigo_servidor: int | None = None,
+    codigo_rf: str | None = None,
+    cpf: str | None = None,
+) -> QuerySet[UsuarioEolServidor]:
+    """Consulte os registros pessoais e funcionais do servidor.
+
+    Args:
+        codigo_servidor: Código do servidor.
+        codigo_rf: Registro funcional do servidor.
+        cpf: CPF do servidor, com 11 dígitos sem pontuação.
+
+    Returns:
+        QuerySet de registros funcionais ordenados pelo identificador.
+
+    Raises:
+        ValueError: Quando a quantidade de identificadores informados
+            for diferente de um.
+    """
+    identificadores = (codigo_servidor, codigo_rf, cpf)
+
+    if sum(valor is not None for valor in identificadores) != 1:
+        raise ValueError(
+            "Informe apenas o código do servidor, o RF ou o CPF."
+        )
+
+    if codigo_servidor is not None:
+        queryset = UsuarioEolServidor.objects.filter(
+            codigo_servidor=codigo_servidor,
+        )
+    elif codigo_rf is not None:
+        queryset = UsuarioEolServidor.objects.filter(
+            codigo_rf=codigo_rf,
+        )
+    else:
+        queryset = UsuarioEolServidor.objects.filter(cpf=cpf)
+
+    return queryset.order_by("id")
