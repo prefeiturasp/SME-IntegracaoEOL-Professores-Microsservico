@@ -1,5 +1,9 @@
 """Serializers do domínio de professores."""
 
+from typing import Any
+
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 
@@ -271,3 +275,181 @@ class TitularTurmaSerializer(serializers.Serializer):
     disciplina_id = serializers.IntegerField(allow_null=True)
     disciplinas_id = serializers.CharField()
     turma_id = serializers.IntegerField()
+
+
+class UsuarioEolFuncaoAtividadeSerializer(serializers.Serializer):
+    """Serialize os dados da função de atividade."""
+
+    TipoEscola = serializers.IntegerField()
+    Codigo = serializers.IntegerField()
+    Descricao = serializers.CharField(allow_null=True)
+    TipoUnidadeEducacao = serializers.IntegerField()
+    CodigoUe = serializers.CharField(allow_null=True)
+    DescricaoUe = serializers.CharField(allow_null=True)
+    CodigoDre = serializers.CharField(allow_null=True)
+
+
+class UsuarioEolCargoSerializer(serializers.Serializer):
+    """Serialize os dados funcionais de um cargo."""
+
+    TipoEscola = serializers.IntegerField()
+    Id = serializers.IntegerField()
+    Codigo = serializers.IntegerField()
+    Descricao = serializers.CharField(allow_null=True)
+
+    PossuiCargoSobrePosto = serializers.BooleanField()
+
+    CodigoCargoSobrePostoReferencia = serializers.IntegerField(
+        allow_null=True,
+    )
+
+    TipoUnidadeEducacao = serializers.IntegerField()
+
+    ComponentesCurriculares = serializers.ListField(
+        child=serializers.IntegerField(),
+    )
+
+    CodigoComponenteCurricular = serializers.IntegerField()
+    CodigoTurma = serializers.CharField(allow_null=True)
+    CodigoUe = serializers.CharField(allow_null=True)
+    DescricaoUe = serializers.CharField(allow_null=True)
+    CodigoDre = serializers.CharField(allow_null=True)
+
+    FuncaoAtividade = UsuarioEolFuncaoAtividadeSerializer(
+        allow_null=True,
+    )
+
+    DataAtribuicao = serializers.SerializerMethodField(
+        method_name="get_data_atribuicao",
+    )
+
+    EhCargoEmei = serializers.BooleanField()
+    EhCargoSgp = serializers.BooleanField()
+    PossuiFuncaoAtividade = serializers.BooleanField()
+
+    @extend_schema_field(
+        {
+            "type": "string",
+            "nullable": True,
+            "example": "2026-02-01T08:00:00",
+        }
+    )
+    def get_data_atribuicao(
+        self,
+        obj: dict[str, Any],
+    ) -> str | None:
+        """Formata a data de atribuição no horário local.
+
+        Args:
+            obj: Dados funcionais do cargo.
+
+        Returns:
+            Data de atribuição em ISO 8601 sem fuso horário ou None.
+        """
+        data_atribuicao = obj["DataAtribuicao"]
+
+        if data_atribuicao is None:
+            return None
+
+        if timezone.is_aware(data_atribuicao):
+            data_atribuicao = timezone.localtime(data_atribuicao)
+
+        data_atribuicao = data_atribuicao.replace(tzinfo=None)
+
+        data_formatada = data_atribuicao.isoformat()
+
+        if "." in data_formatada:
+            return data_formatada.rstrip("0")
+
+        return data_formatada
+
+
+class UsuarioEolServidorSerializer(serializers.Serializer):
+    """Serialize os dados pessoais e funcionais do servidor."""
+
+    Nome = serializers.CharField(allow_null=True)
+    Cpf = serializers.CharField(allow_null=True)
+    CodigoRf = serializers.CharField(allow_null=True)
+
+    Cargos = UsuarioEolCargoSerializer(many=True)
+    CargosSobrePosto = UsuarioEolCargoSerializer(many=True)
+
+    FuncoesAtividade = UsuarioEolFuncaoAtividadeSerializer(many=True)
+    FuncoesExternas = serializers.ListField(
+        child=serializers.DictField(),
+    )
+
+    TipoLaudo = serializers.CharField(allow_null=True)
+    DataCessasaoLaudo = serializers.DateTimeField(allow_null=True)
+    CodigoServidor = serializers.IntegerField()
+
+    LaudoDreCodigo = serializers.CharField(allow_null=True)
+    LaudoUeCodigo = serializers.CharField(allow_null=True)
+    LaudoUeDescricao = serializers.CharField(allow_null=True)
+    LaudoTipoEscola = serializers.IntegerField(allow_null=True)
+    LaudoTipoUnidade = serializers.IntegerField(allow_null=True)
+
+    EhProfessorSgp = serializers.BooleanField()
+    PossuiCargoEmEmei = serializers.BooleanField()
+    PossuiCargoSobrePostoEmEmei = serializers.BooleanField()
+    EhProfessorEmei = serializers.BooleanField()
+    EhProfessorReadaptado = serializers.BooleanField()
+    PossuiAfastamentoDefinitivo = serializers.BooleanField()
+    LaudoEhValido = serializers.BooleanField()
+    PossuiLaudoAtivo = serializers.BooleanField()
+
+
+class UsuarioEolConsultaSerializer(serializers.Serializer):
+    """Valide os parâmetros de identificação do servidor."""
+
+    codigo_servidor = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=2147483647,
+        help_text="Código do servidor.",
+    )
+
+    codigo_rf = serializers.CharField(
+        required=False,
+        max_length=7,
+        help_text="Registro funcional do servidor.",
+    )
+
+    cpf = serializers.RegexField(
+        regex=r"\A[0-9]{11}\Z",
+        required=False,
+        trim_whitespace=False,
+        help_text="CPF do servidor, contendo apenas 11 dígitos.",
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Valida a presença de um único identificador do servidor.
+
+        Args:
+            attrs: Parâmetros de consulta validados.
+
+        Returns:
+            Parâmetros de identificação do servidor.
+
+        Raises:
+            serializers.ValidationError: Quando forem informados
+                parâmetros desconhecidos ou uma quantidade de
+                identificadores diferente de um.
+        """
+        if set(self.initial_data) - set(self.fields):
+            raise serializers.ValidationError(
+                "Foram informados parâmetros de consulta inválidos."
+            )
+
+        identificadores = (
+            attrs.get("codigo_servidor"),
+            attrs.get("codigo_rf"),
+            attrs.get("cpf"),
+        )
+
+        if sum(valor is not None for valor in identificadores) != 1:
+            raise serializers.ValidationError(
+                "Informe apenas o código do servidor, o RF ou o CPF."
+            )
+
+        return attrs

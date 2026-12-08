@@ -32,6 +32,8 @@ from apps.professores.serializers import (
     TitularTurmaSerializer,
     TurmaAtribuidaSerializer,
     TurmaAtribuidaUeSerializer,
+    UsuarioEolConsultaSerializer,
+    UsuarioEolServidorSerializer,
 )
 
 _TAG_PROF = ["Professores"]
@@ -1348,3 +1350,68 @@ class AdministradorSgpEscolaView(APIView):
         ).values_list("rf_login", flat=True)
 
         return Response(list(administradores), status=status.HTTP_200_OK)
+
+
+class BuscaUsuarioEolView(APIView):
+    """Disponibilize a consulta dos dados funcionais do servidor."""
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Buscar usuário EOL por código do servidor, RF ou CPF",
+        description=(
+            "Retorna os dados pessoais, cargos base, cargos "
+            "sobrepostos, funções de atividade e informações de "
+            "laudo do servidor. Informe exatamente um identificador: "
+            "código do servidor, RF ou CPF."
+        ),
+        parameters=[UsuarioEolConsultaSerializer],
+        responses={
+            200: UsuarioEolServidorSerializer,
+            204: OpenApiResponse(
+                description="Nenhum registro encontrado.",
+            ),
+            400: OpenApiResponse(
+                description="Parâmetros de consulta inválidos.",
+            ),
+            403: OpenApiResponse(
+                description="Acesso não autorizado.",
+            ),
+            409: OpenApiResponse(
+                description="Identificação funcional inconsistente.",
+            ),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Consulte os dados pessoais e funcionais do servidor.
+
+        Args:
+            request: Requisição com o identificador do servidor.
+
+        Returns:
+            Dados funcionais do servidor, resposta sem conteúdo
+            ou resposta de conflito de identificação.
+        """
+        consulta = UsuarioEolConsultaSerializer(
+            data=request.query_params,
+        )
+
+        consulta.is_valid(raise_exception=True)
+
+        try:
+            resultado = services.buscar_usuario_eol(
+                **consulta.validated_data,
+            )
+        except ValueError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        if resultado is None:
+            return Response(
+                status=status.HTTP_204_NO_CONTENT,
+            )
+
+        serializer = UsuarioEolServidorSerializer(resultado)
+
+        return Response(serializer.data)
