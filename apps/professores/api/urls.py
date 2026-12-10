@@ -23,6 +23,7 @@ from apps.professores.api.views import (
     BuscarTurmasAtribuidasView,
     BuscaTurmasAtribuidasEscolaView,
     BuscaTurmasAtribuidasProfessorEscolaView,
+    BuscaUsuarioEolView,
     DisciplinasTurmasAtribuidasUeView,
     ObterNomePeloRFView,
     ObterProfessoresAtribuidosTurmaDiscView,
@@ -215,5 +216,10 @@ urlpatterns = [
         f"{_BASE_PROF}/{_BASE_ESC}/<str:codigo_ue>/administrador-sgp",
         AdministradorSgpEscolaView.as_view(),
         name="escola-administrador-sgp",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/buscar-usuario-eol/",
+        BuscaUsuarioEolView.as_view(),
+        name="usuario-eol",
     ),
 ]
