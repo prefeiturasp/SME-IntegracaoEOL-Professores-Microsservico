@@ -195,7 +195,7 @@ O resultado fica em `docs/_build/index.html` (acessível no host via volume).
 |----|--------|------|
 | EP-24 | GET | `/api/v1/professores/turmas/anos-letivos/{anoLetivo}/professor/{professorRf}/turmas-historicas-geral/` |
 
-### Funcionários (EP-25 a EP-39)
+### Funcionários (EP-25 a EP-40)
 
 | ID | Método | Path |
 |----|--------|------|
@@ -217,6 +217,7 @@ O resultado fica em `docs/_build/index.html` (acessível no host via volume).
 | EP-37 | GET | `/api/v1/professores/perfis/servidores/{codigoRF}/VerificaSeProfessorTemAcessoAhSondagem/` |
 | EP-38 | POST | `/api/v1/professores/funcionarios/BuscarPorListaRF/` |
 | EP-39 | POST | `/api/v1/professores/funcionarios/BuscarPorListaLogin/` |
+| EP-40 | GET | `/api/v1/funcionarios/{cpf}/contratos-externos-ativos/` |
 
 ---
 

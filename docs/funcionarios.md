@@ -56,10 +56,10 @@ retorna contratos da pessoa nas funções externas informadas em
 `cd_funcao_externa`. São considerados ativos os contratos sem motivo de
 desligamento; a data de cancelamento não é usada como filtro nessa consulta.
 
-Cada contrato gera um item com a identificação da pessoa, unidade educacional,
-função e as descrições `dc_funcao_externo` e `dc_tipo_funcionario_externo`.
-As descrições podem ser nulas. Uma mesma função pode aparecer em mais de um
-contrato; sem contratos elegíveis, a consulta retorna uma lista vazia.
+Cada contrato gera um item com a identificação da pessoa, tipo de unidade educacional (`tipo_ue`), 
+tipo de escola (`tipo_escola`), unidade educacional, função e as descrições `dc_funcao_externo` e 
+`dc_tipo_funcionario_externo`. As descrições podem ser nulas. Uma mesma função pode 
+aparecer em mais de um contrato; sem contratos elegíveis, a consulta retorna uma lista vazia.
 
 ## Conecta Formação
 

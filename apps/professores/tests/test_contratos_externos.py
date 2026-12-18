@@ -91,6 +91,8 @@ class TestContratosExternos:
                 dc_funcao_externo=f"Função {funcao_externa}",
                 dc_tipo_funcionario_externo="CONTRATADO",
                 codigo_unidade_educacao="000532",
+                codigo_tipo_ue=1,
+                codigo_tipo_escola=4,
                 codigo_motivo_desligamento=motivo,
                 dt_cancelamento=cancelamento,
             )
@@ -109,6 +111,8 @@ class TestContratosExternos:
                 "funcao": funcao,
                 "dc_funcao_externo": f"Função {funcao}",
                 "dc_tipo_funcionario_externo": "CONTRATADO",
+                "tipo_ue": 1,
+                "tipo_escola": 4,
             }
             for funcao in funcoes_esperadas
         ]
