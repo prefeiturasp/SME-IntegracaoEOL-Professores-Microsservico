@@ -38,6 +38,8 @@ class ContratoExternoSerializer(serializers.Serializer):
         allow_blank=True,
         help_text="Descrição do tipo de funcionário externo.",
     )
+    tipo_ue = serializers.IntegerField(source="codigo_tipo_ue")
+    tipo_escola = serializers.IntegerField(source="codigo_tipo_escola")
 
 
 class BuscaProfessorPorRfQuerySerializer(serializers.Serializer):

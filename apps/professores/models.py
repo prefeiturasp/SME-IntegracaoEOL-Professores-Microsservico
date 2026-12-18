@@ -541,6 +541,8 @@ class ContratoExterno(models.Model):
     codigo_unidade_educacao = models.CharField(max_length=20)
     dt_cancelamento = models.DateField(null=True, blank=True)
     codigo_motivo_desligamento = models.IntegerField(null=True, blank=True)
+    codigo_tipo_escola = models.IntegerField(null=True, blank=True)
+    codigo_tipo_ue = models.IntegerField(null=True, blank=True)
 
     class Meta:
         app_label = "professores"
@@ -719,9 +721,7 @@ class UsuarioEolServidor(models.Model):
         null=True, blank=True
     )
     cargo_base_id = models.IntegerField()
-    codigo_componente_curricular = models.IntegerField(
-        null=True, blank=True
-    )
+    codigo_componente_curricular = models.IntegerField(null=True, blank=True)
     tipo_escola_cargo_base = models.IntegerField(null=True, blank=True)
     data_atribuicao = models.DateTimeField(null=True, blank=True)
     cargo_base = models.IntegerField()
