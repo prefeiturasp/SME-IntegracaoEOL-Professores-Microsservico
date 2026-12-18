@@ -98,6 +98,8 @@ class ContratosExternosView(APIView):
                             "funcao": 1,
                             "dc_funcao_externo": "Descrição da função",
                             "dc_tipo_funcionario_externo": "Descrição do tipo",
+                            "tipo_ue": 1,
+                            "tipo_escola": 1,
                         },
                         response_only=True,
                     ),
