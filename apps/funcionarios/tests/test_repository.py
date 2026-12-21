@@ -1056,8 +1056,22 @@ def test_dre_ue_cargo_usa_data_de_origem_da_disponibilizacao(
     ]
 
 
-def test_dre_ue_cargo_ignora_atribuicao_ja_disponibilizada(cargo_base, ue):
-    """Verifica exclusão de atribuição com disponibilização na origem."""
+@pytest.mark.parametrize(
+    ("cargo_professor", "data_disponibilizacao_origem"),
+    [(True, date(2025, 6, 30)), (False, None)],
+)
+def test_dre_ue_cargo_ignora_atribuicao_fora_do_recorte(
+    cargo_base, ue, cargo_professor, data_disponibilizacao_origem
+):
+    """Verifique a exclusão de atribuições disponibilizadas ou de outro cargo.
+
+    Args:
+        cargo_base: Cargo base do servidor consultado.
+        ue: Unidade educacional vinculada à atribuição.
+        cargo_professor: Indicador que marca a atribuição como de professor.
+        data_disponibilizacao_origem: Data de disponibilização registrada na
+            origem ou ``None`` quando ausente.
+    """
     LotacaoServidor.objects.create(
         cargo_base=cargo_base,
         codigo_unidade_educacao=ue.codigo_ue,
@@ -1071,8 +1085,9 @@ def test_dre_ue_cargo_ignora_atribuicao_ja_disponibilizada(cargo_base, ue):
         codigo_componente_curricular=138,
         ano_atribuicao=2025,
         dt_atribuicao_aula=date(2025, 2, 1),
+        cargo_professor=cargo_professor,
         dt_disponibilizacao_aulas=date(2025, 6, 30),
-        dt_disponibilizacao_aulas_origem=date(2025, 6, 30),
+        dt_disponibilizacao_aulas_origem=data_disponibilizacao_origem,
     )
 
     resultado = repositories.dre_ue_cargo(

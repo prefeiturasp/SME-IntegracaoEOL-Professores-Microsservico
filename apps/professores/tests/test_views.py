@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.professores.models import (
@@ -19,6 +20,280 @@ _URL_USUARIO_EOL = f"{_BASE}/professores/servidores/buscar-usuario-eol/"
 
 _TICK_2024_02_02 = date_to_ticks(date(2024, 2, 2))
 _TICK_2024_01_31 = date_to_ticks(date(2024, 1, 31))
+
+
+def test_etapas_ensino_retorna_apenas_codigos_distintos(client):
+    """Verifique os códigos distintos de etapa e o filtro de ano.
+
+    Args:
+        client: Cliente HTTP de testes autenticado por chave de API.
+    """
+    rf = "0123456"
+    AtribuicaoAula.objects.bulk_create(
+        [
+            AtribuicaoAula(
+                cargo_base_id=999,
+                cargo_professor=False,
+                codigo_rf=codigo_rf,
+                ano_atribuicao=ano,
+                codigo_etapa_ensino=etapa,
+                tem_etapa_atribuida=tem_etapa,
+            )
+            for codigo_rf, ano, etapa, tem_etapa in [
+                (rf, 2024, 4, True),
+                (rf, 2025, 4, True),
+                (f" {rf} ", 2025, 2, True),
+                (rf, 2025, 8, False),
+                ("0999999", 2025, 9, True),
+            ]
+        ]
+    )
+    url = reverse("professor-etapas-ensino", kwargs={"codigo_rf": rf})
+
+    resposta = client.get(url)
+    assert resposta.status_code == 200
+    assert resposta.json() == [{"CD_ETAPA_ENSINO": 2}, {"CD_ETAPA_ENSINO": 4}]
+
+    resposta = client.get(url, {"ano_atribuicao": 2024, "ano_letivo": 2025})
+    assert resposta.status_code == 200
+    assert resposta.json() == [{"CD_ETAPA_ENSINO": 4}]
+
+
+def test_turmas_atribuidas_retorna_campos_legados(client):
+    """Verifique os campos legados, as atribuições repetidas e o filtro anual.
+
+    Args:
+        client: Cliente HTTP de testes autenticado por chave de API.
+    """
+    rf = "0123456"
+    inicio = timezone.make_aware(datetime(2025, 2, 3, 8))
+    fim_turma = timezone.make_aware(datetime(2025, 12, 19, 18))
+    atribuicao = {
+        "cargo_base_id": 999,
+        "cargo_professor": False,
+        "codigo_turma_escola": 2112345,
+        "descricao_turma_escola": "1A",
+        "data_inicio_atribuicao": inicio,
+        "data_fim_turma": fim_turma,
+        "ano_atribuicao": 2025,
+        "codigo_rf": f" {rf} ",
+        "codigo_componente_curricular": 138,
+        "tem_turma_atribuida": True,
+    }
+    AtribuicaoAula.objects.bulk_create(
+        [
+            AtribuicaoAula(**atribuicao),
+            AtribuicaoAula(**atribuicao),
+            AtribuicaoAula(
+                **(
+                    atribuicao
+                    | {
+                        "codigo_turma_escola": 2112346,
+                        "ano_atribuicao": 2024,
+                        "data_inicio_atribuicao": None,
+                        "data_fim_turma": None,
+                    }
+                )
+            ),
+            AtribuicaoAula(**(atribuicao | {"codigo_rf": "0999999"})),
+            AtribuicaoAula(
+                **(
+                    atribuicao
+                    | {
+                        "tem_turma_atribuida": False,
+                        "tem_etapa_atribuida": True,
+                        "codigo_etapa_ensino": 4,
+                    }
+                )
+            ),
+        ]
+    )
+    url = reverse("professor-turmas-atribuidas", kwargs={"codigo_rf": rf})
+
+    resposta = client.get(url, {"ano_atribuicao": 2025, "ano_letivo": 2024})
+    assert resposta.status_code == 200
+    esperado = {
+        "CodigoTurma": 2112345,
+        "NomeTurma": "1A",
+        "an_letivo": 2025,
+        "DataInicioAtribuicao": inicio.isoformat(),
+        "DataFimAtribuicao": fim_turma.isoformat(),
+        "DataFimTurma": fim_turma.isoformat(),
+        "AnoAtribuicao": 2025,
+        "CodigoRF": rf,
+        "DisciplinaId": 138,
+    }
+    assert resposta.json() == [esperado, esperado]
+
+    resposta = client.get(url)
+    assert resposta.status_code == 200
+    assert resposta.json() == [
+        esperado,
+        esperado,
+        {
+            **esperado,
+            "CodigoTurma": 2112346,
+            "an_letivo": 2024,
+            "AnoAtribuicao": 2024,
+            "DataInicioAtribuicao": None,
+            "DataFimAtribuicao": None,
+            "DataFimTurma": None,
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    "etapa_grade, tipo_turma, tipo_escola, inicio_turma, classificacao",
+    [
+        (7, 1, 28, date(2025, 7, 1), ("EJA", 3, 2)),
+        (7, 3, 28, date(2025, 7, 1), ("EJA", 1, 2)),
+        (7, 1, 28, date(2025, 6, 30), ("EJA", 3, 1)),
+        (7, None, 28, None, ("EJA", 3, 1)),
+        (1, 1, 1, None, ("Infantil", 1, 0)),
+        (4, 1, 1, None, ("Fundamental", 5, 0)),
+        (6, 1, 1, None, ("Médio", 6, 0)),
+    ],
+)
+def test_turmas_disponibilizadas_retorna_campos_legados_distintos(
+    client, etapa_grade, tipo_turma, tipo_escola, inicio_turma, classificacao
+):
+    """Verifique a classificação, os itens distintos e o filtro por ano letivo.
+
+    Args:
+        client: Cliente HTTP de testes autenticado por chave de API.
+        etapa_grade: Código da etapa de ensino da grade.
+        tipo_turma: Código do tipo de turma, que pode ser nulo.
+        tipo_escola: Código do tipo de escola.
+        inicio_turma: Data de início da turma ou ``None``.
+        classificacao: Tupla esperada com o nome e o código da modalidade
+            e o semestre.
+    """
+    rf = "0123456"
+    dados_turma = {
+        "cargo_base_id": 999,
+        "cargo_professor": False,
+        "ano_escolar": "2",
+        "modalidade": "Fundamental",
+        "codigo_modalidade": 5,
+        "semestre": 0,
+        "ano_serie_disponibilizada": "3",
+        "codigo_etapa_ensino": 4,
+        "codigo_tipo_turma": tipo_turma,
+        "codigo_tipo_escola": tipo_escola,
+        "dt_inicio_turma": inicio_turma,
+        "codigo_turma_escola": 2112345,
+        "descricao_turma_escola": "3A",
+        "codigo_componente_curricular": 138,
+        "tem_turma_atribuida": True,
+    }
+    AtribuicaoAula.objects.bulk_create(
+        [
+            AtribuicaoAula(
+                **dados_turma,
+                codigo_rf=codigo_rf,
+                ano_atribuicao=ano,
+                tem_turma_disponibilizada=disponibilizada,
+                codigo_etapa_ensino_grade=etapa,
+            )
+            for codigo_rf, ano, disponibilizada, etapa in [
+                (rf, 2025, True, etapa_grade),
+                (f" {rf} ", 2025, True, etapa_grade),
+                (rf, 2024, True, etapa_grade),
+                (rf, 2026, False, etapa_grade),
+                ("0999999", 2027, True, etapa_grade),
+            ]
+        ]
+    )
+    url = reverse(
+        "professor-turmas-disponibilizadas", kwargs={"codigo_rf": rf}
+    )
+    modalidade, codigo_modalidade, semestre = classificacao
+    esperado = {
+        "Ano": "3",
+        "AnoLetivo": 2025,
+        "Codigo": 2112345,
+        "Modalidade": modalidade,
+        "CodigoModalidade": codigo_modalidade,
+        "NomeTurma": "3A",
+        "Semestre": semestre,
+    }
+
+    resposta = client.get(url, {"ano_letivo": 2025, "ano_atribuicao": 2024})
+    assert resposta.status_code == 200
+    assert resposta.json() == [esperado]
+
+    resposta = client.get(url)
+    assert resposta.status_code == 200
+    assert resposta.json() == [{**esperado, "AnoLetivo": 2024}, esperado]
+
+
+@pytest.mark.parametrize(
+    ("rota", "filtro"),
+    [
+        ("professor-etapas-ensino", "ano_atribuicao"),
+        ("professor-turmas-atribuidas", "ano_atribuicao"),
+        ("professor-turmas-disponibilizadas", "ano_letivo"),
+    ],
+)
+def test_consultas_por_rf_validam_ano_resultado_vazio_e_autenticacao(
+    client, anon, rota, filtro
+):
+    """Verifique os status 400, 204 e 403 nas consultas por RF.
+
+    Args:
+        client: Cliente HTTP de testes autenticado por chave de API.
+        anon: Cliente HTTP de testes sem autenticação.
+        rota: Nome da rota consultada.
+        filtro: Nome do parâmetro de ano aceito pela rota.
+    """
+    url = reverse(rota, kwargs={"codigo_rf": "0123456"})
+
+    resposta = client.get(url, {filtro: 0})
+    assert resposta.status_code == 400
+    assert filtro in resposta.json()
+
+    resposta = client.get(url, {filtro: 2025})
+    assert resposta.status_code == 204
+    assert resposta.content == b""
+
+    assert anon.get(url).status_code == 403
+
+
+def test_turmas_por_rf_preservam_recorte_da_rota_preexistente(
+    client, cargo_base
+):
+    """Verifique o tratamento de outro cargo nas duas rotas de turmas.
+
+    A rota de atribuições do servidor inclui a turma. A rota de turmas do
+    professor retorna uma lista vazia para esse cargo.
+
+    Args:
+        client: Cliente HTTP de testes autenticado por chave de API.
+        cargo_base: Cargo base que fornece o RF e o vínculo da atribuição.
+    """
+    rf = cargo_base.professor.codigo_rf
+    AtribuicaoAula.objects.create(
+        cargo_base=cargo_base,
+        codigo_rf=rf,
+        cargo_professor=False,
+        tem_turma_atribuida=True,
+        codigo_turma_escola=2112345,
+        ano_atribuicao=2025,
+        codigo_componente_curricular=138,
+    )
+    kwargs = {"codigo_rf": rf}
+
+    resposta = client.get(
+        reverse("professor-turmas-atribuidas", kwargs=kwargs)
+    )
+    assert resposta.status_code == 200
+    assert resposta.json()[0]["CodigoTurma"] == 2112345
+
+    resposta = client.get(
+        reverse("turmas-atribuidas-todos-anos", kwargs=kwargs)
+    )
+    assert resposta.status_code == 200
+    assert resposta.json() == []
 
 
 class TestObservabilidadeEndpoints:
