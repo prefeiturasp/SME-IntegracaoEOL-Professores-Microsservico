@@ -21,6 +21,7 @@ def turmas_historicas_professor(
     """
     codigos = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=professor_rf,
             ano_atribuicao=ano_letivo,
             dt_disponibilizacao_aulas__isnull=False,

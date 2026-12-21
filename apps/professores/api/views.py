@@ -14,6 +14,8 @@ from rest_framework.views import APIView
 
 from apps.professores import services
 from apps.professores.serializers import (
+    AnoAtribuicaoQuerySerializer,
+    AnoLetivoQuerySerializer,
     AtribuicaoDataSerializer,
     AtribuicaoStatusSerializer,
     AtribuicaoTurmaSerializer,
@@ -22,6 +24,7 @@ from apps.professores.serializers import (
     ContratoExternoFiltroSerializer,
     ContratoExternoSerializer,
     DisciplinaTurmaAtribuidaUeSerializer,
+    EtapaEnsinoServidorSerializer,
     NomePorRFSerializer,
     ProfessorAtribuicaoTurmaDiscSerializer,
     ProfessorEscolaSerializer,
@@ -31,7 +34,9 @@ from apps.professores.serializers import (
     TitularSerializer,
     TitularTurmaSerializer,
     TurmaAtribuidaSerializer,
+    TurmaAtribuidaServidorSerializer,
     TurmaAtribuidaUeSerializer,
+    TurmaDisponibilizadaServidorSerializer,
     UsuarioEolConsultaSerializer,
     UsuarioEolServidorSerializer,
 )
@@ -1416,4 +1421,182 @@ class BuscaUsuarioEolView(APIView):
 
         serializer = UsuarioEolServidorSerializer(resultado)
 
+        return Response(serializer.data)
+
+
+class BuscaEtapaEnsinoServidorView(APIView):
+    """Liste as etapas de ensino atribuídas ao servidor.
+
+    A rota exige uma chave válida no cabeçalho ``X-API-Key`` e responde
+    com HTTP 403 quando a autenticação falha.
+    """
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Buscar etapas de ensino EOL por RF",
+        description=(
+            "Lista os códigos distintos de etapas de ensino do servidor "
+            "com filtro opcional de ano da atribuição."
+        ),
+        parameters=[
+            OpenApiParameter("codigo_rf", str, OpenApiParameter.PATH),
+            AnoAtribuicaoQuerySerializer,
+        ],
+        responses={
+            200: EtapaEnsinoServidorSerializer(many=True),
+            204: OpenApiResponse(
+                description="Nenhum registro encontrado.",
+            ),
+            400: OpenApiResponse(
+                description="Parâmetros de consulta inválidos.",
+            ),
+            403: OpenApiResponse(
+                description="Acesso não autorizado.",
+            ),
+        },
+    )
+    def get(self, request: Request, codigo_rf: str) -> Response:
+        """Consulte os códigos distintos de etapa de ensino do servidor.
+
+        Args:
+            request: Requisição HTTP com o filtro opcional ``ano_atribuicao``.
+                Sem o filtro, a consulta abrange todos os anos.
+            codigo_rf: Registro funcional da URL, incluindo zeros à esquerda.
+
+        Returns:
+            Resposta 200 com a lista de códigos no campo ``CD_ETAPA_ENSINO``,
+            em ordem crescente, ou 204 sem corpo se a consulta for vazia.
+
+        Raises:
+            rest_framework.exceptions.ValidationError: Se o ano informado
+                não for um inteiro positivo. O DRF responde com HTTP 400.
+        """
+        filtros = AnoAtribuicaoQuerySerializer(
+            data=request.query_params.dict()
+        )
+        filtros.is_valid(raise_exception=True)
+
+        etapas = services.buscar_etapas_ensino_servidor(
+            codigo_rf, **filtros.validated_data
+        )
+        if not etapas:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        serializer = EtapaEnsinoServidorSerializer(etapas, many=True)
+        return Response(serializer.data)
+
+
+class BuscaTurmasAtribuidasServidorView(APIView):
+    """Liste as turmas atribuídas ao servidor.
+
+    A rota exige uma chave válida no cabeçalho ``X-API-Key`` e responde
+    com HTTP 403 quando a autenticação falha.
+    """
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Buscar turmas atribuídas ao servidor por RF",
+        description=(
+            "Lista as atribuições de turma do servidor com os campos da "
+            "consulta legada e filtro opcional de ano da atribuição."
+        ),
+        parameters=[
+            OpenApiParameter("codigo_rf", str, OpenApiParameter.PATH),
+            AnoAtribuicaoQuerySerializer,
+        ],
+        responses={
+            200: TurmaAtribuidaServidorSerializer(many=True),
+            204: OpenApiResponse(description="Nenhum registro encontrado."),
+            400: OpenApiResponse(
+                description="Parâmetros de consulta inválidos.",
+            ),
+            403: OpenApiResponse(description="Acesso não autorizado."),
+        },
+    )
+    def get(self, request: Request, codigo_rf: str) -> Response:
+        """Consulte as atribuições de turma do servidor.
+
+        Args:
+            request: Requisição HTTP com o filtro opcional ``ano_atribuicao``.
+                Sem o filtro, a consulta abrange todos os anos.
+            codigo_rf: Registro funcional da URL, incluindo zeros à esquerda.
+
+        Returns:
+            Resposta 200 com uma lista no formato de
+            ``TurmaAtribuidaServidorSerializer``, com um item por atribuição,
+            ou 204 sem corpo se a consulta for vazia.
+
+        Raises:
+            rest_framework.exceptions.ValidationError: Se o ano informado
+                não for um inteiro positivo. O DRF responde com HTTP 400.
+        """
+        filtros = AnoAtribuicaoQuerySerializer(
+            data=request.query_params.dict()
+        )
+        filtros.is_valid(raise_exception=True)
+
+        turmas = services.buscar_turmas_atribuidas_servidor(
+            codigo_rf, **filtros.validated_data
+        )
+        if not turmas:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        serializer = TurmaAtribuidaServidorSerializer(turmas, many=True)
+        return Response(serializer.data)
+
+
+class BuscaTurmasDisponibilizadasServidorView(APIView):
+    """Liste as turmas disponibilizadas ao servidor.
+
+    A rota exige uma chave válida no cabeçalho ``X-API-Key`` e responde
+    com HTTP 403 quando a autenticação falha.
+    """
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Buscar turmas disponibilizadas ao servidor por RF",
+        description=(
+            "Lista as turmas disponibilizadas ao servidor com os campos da "
+            "consulta legada e filtro opcional pelo ano letivo da turma."
+        ),
+        parameters=[
+            OpenApiParameter("codigo_rf", str, OpenApiParameter.PATH),
+            AnoLetivoQuerySerializer,
+        ],
+        responses={
+            200: TurmaDisponibilizadaServidorSerializer(many=True),
+            204: OpenApiResponse(description="Nenhum registro encontrado."),
+            400: OpenApiResponse(
+                description="Parâmetros de consulta inválidos.",
+            ),
+            403: OpenApiResponse(description="Acesso não autorizado."),
+        },
+    )
+    def get(self, request: Request, codigo_rf: str) -> Response:
+        """Consulte as turmas disponibilizadas ao servidor pelo RF.
+
+        Args:
+            request: Requisição HTTP com o filtro opcional ``ano_letivo``.
+                Sem o filtro, a consulta abrange todos os anos.
+            codigo_rf: Registro funcional da URL, incluindo zeros à esquerda.
+
+        Returns:
+            Resposta 200 com itens distintos no formato de
+            ``TurmaDisponibilizadaServidorSerializer``, ordenados por ano
+            letivo e código da turma, ou 204 sem corpo se a consulta for vazia.
+
+        Raises:
+            rest_framework.exceptions.ValidationError: Se o ano informado
+                não for um inteiro positivo. O DRF responde com HTTP 400.
+        """
+        filtros = AnoLetivoQuerySerializer(data=request.query_params.dict())
+        filtros.is_valid(raise_exception=True)
+
+        turmas = services.buscar_turmas_disponibilizadas_servidor(
+            codigo_rf, **filtros.validated_data
+        )
+        if not turmas:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        serializer = TurmaDisponibilizadaServidorSerializer(turmas, many=True)
         return Response(serializer.data)

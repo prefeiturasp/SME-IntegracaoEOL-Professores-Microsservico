@@ -455,3 +455,73 @@ class UsuarioEolConsultaSerializer(serializers.Serializer):
             )
 
         return attrs
+
+
+class AnoAtribuicaoQuerySerializer(serializers.Serializer):
+    """Valide o filtro de ano das consultas de etapas e turmas atribuídas."""
+
+    ano_atribuicao = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Ano da atribuição. Se omitido, consulta todos os anos.",
+    )
+
+
+class AnoLetivoQuerySerializer(serializers.Serializer):
+    """Valide o filtro de ano letivo da consulta de turmas disponibilizadas."""
+
+    ano_letivo = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Ano letivo da turma. Se omitido, consulta todos os anos.",
+    )
+
+
+class EtapaEnsinoServidorSerializer(serializers.Serializer):
+    """Serialize uma etapa de ensino atribuída ao servidor."""
+
+    CD_ETAPA_ENSINO = serializers.IntegerField(source="codigo_etapa_ensino")
+
+
+class TurmaAtribuidaServidorSerializer(serializers.Serializer):
+    """Serialize uma atribuição de turma com os campos da consulta legada."""
+
+    CodigoTurma = serializers.IntegerField(source="codigo_turma_escola")
+    NomeTurma = serializers.CharField(
+        source="descricao_turma_escola", allow_null=True, allow_blank=True
+    )
+    an_letivo = serializers.IntegerField(source="ano_atribuicao")
+    DataInicioAtribuicao = serializers.DateTimeField(
+        source="data_inicio_atribuicao", allow_null=True
+    )
+    DataFimAtribuicao = serializers.DateTimeField(
+        source="data_fim_turma", allow_null=True
+    )
+    DataFimTurma = serializers.DateTimeField(
+        source="data_fim_turma", allow_null=True
+    )
+    AnoAtribuicao = serializers.IntegerField(source="ano_atribuicao")
+    CodigoRF = serializers.CharField(source="codigo_rf_normalizado")
+    DisciplinaId = serializers.IntegerField(
+        source="codigo_componente_curricular"
+    )
+
+
+class TurmaDisponibilizadaServidorSerializer(serializers.Serializer):
+    """Serialize uma turma disponibilizada com os campos da consulta legada."""
+
+    Ano = serializers.CharField(
+        source="ano_serie_disponibilizada", allow_null=True, allow_blank=True
+    )
+    AnoLetivo = serializers.IntegerField(source="ano_atribuicao")
+    Codigo = serializers.IntegerField(source="codigo_turma_escola")
+    Modalidade = serializers.CharField(
+        source="modalidade_disponibilizada", allow_null=True, allow_blank=True
+    )
+    CodigoModalidade = serializers.IntegerField(
+        source="codigo_modalidade_disponibilizada"
+    )
+    NomeTurma = serializers.CharField(
+        source="descricao_turma_escola", allow_null=True, allow_blank=True
+    )
+    Semestre = serializers.IntegerField(source="semestre_disponibilizada")
