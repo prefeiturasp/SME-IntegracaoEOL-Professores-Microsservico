@@ -12,10 +12,14 @@ help:
 	@echo ""
 	@echo "Uso: make <comando>"
 	@echo ""
+	@echo "Execução"
+	@echo "  make run       — sobe o serviço em modo dev (porta 8002, debugpy 5679)"
+	@echo "  make build     — rebuild da imagem dev"
+	@echo "  make stop      — para e remove containers"
+	@echo ""
 	@echo "Qualidade"
 	@echo "  test                   Roda testes unitários"
 	@echo "  coverage               Roda cobertura de testes (coverage report) (mínimo 90%)"
-	@echo ""
 
 html:
 	$(SPHINXBUILD) -b html "$(SOURCEDIR)" "$(BUILDDIR)/html"
@@ -32,3 +36,12 @@ test:
 
 coverage:
 	$(RUN) sh -c "python -m coverage report --show-missing --fail-under=90"
+
+run:
+	$(COMPOSE) up
+
+build:
+	$(COMPOSE) up --build
+
+stop:
+	$(COMPOSE) down

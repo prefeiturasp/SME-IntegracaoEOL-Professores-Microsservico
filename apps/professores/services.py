@@ -1,13 +1,14 @@
 """Regras de negocio do dominio de professores."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from django.db.models import QuerySet
 
 from apps.professores import repositories
 from apps.professores.models import (
+    AtribuicaoAula,
     ContratoExterno,
     UsuarioEolServidor,
 )
@@ -912,3 +913,62 @@ def buscar_usuario_eol(
         )
 
     return None
+
+
+def buscar_etapas_ensino_servidor(
+    codigo_rf: str, ano_atribuicao: int | None = None
+) -> QuerySet[AtribuicaoAula, dict[str, int]]:
+    """Retorne os códigos distintos das etapas atribuídas ao servidor.
+
+    Args:
+        codigo_rf: Registro funcional do servidor, incluindo zeros à esquerda.
+        ano_atribuicao: Ano usado no filtro. Use ``None`` para todos os anos.
+
+    Returns:
+        QuerySet avaliado sob demanda com dicionários que contêm
+        ``codigo_etapa_ensino``, em ordem crescente e sem duplicatas.
+        O QuerySet é vazio quando não há correspondências.
+    """
+    return repositories.buscar_etapas_ensino_servidor(
+        codigo_rf, ano_atribuicao
+    )
+
+
+def buscar_turmas_atribuidas_servidor(
+    codigo_rf: str, ano_atribuicao: int | None = None
+) -> QuerySet[AtribuicaoAula, dict[str, int | str | datetime | None]]:
+    """Retorne as turmas atribuídas ao servidor.
+
+    Args:
+        codigo_rf: Registro funcional do servidor, incluindo zeros à esquerda.
+        ano_atribuicao: Ano usado no filtro. Use ``None`` para todos os anos.
+
+    Returns:
+        QuerySet avaliado sob demanda com um dicionário por atribuição,
+        em ordem crescente de ID, com os dados da turma, o ano e as datas,
+        o RF normalizado e o código do componente curricular.
+        O QuerySet é vazio quando não há correspondências.
+    """
+    return repositories.buscar_turmas_atribuidas_servidor(
+        codigo_rf, ano_atribuicao
+    )
+
+
+def buscar_turmas_disponibilizadas_servidor(
+    codigo_rf: str, ano_letivo: int | None = None
+) -> QuerySet[AtribuicaoAula, dict[str, int | str | None]]:
+    """Retorne as turmas disponibilizadas ao servidor.
+
+    Args:
+        codigo_rf: Registro funcional do servidor, incluindo zeros à esquerda.
+        ano_letivo: Ano letivo da turma. Use ``None`` para todos os anos.
+
+    Returns:
+        QuerySet avaliado sob demanda com dicionários distintos, ordenados
+        por ano letivo e código da turma. Cada item contém o ano ou série,
+        o ano letivo, o código e o nome da turma, a modalidade, seu código
+        e o semestre. O QuerySet é vazio quando não há correspondências.
+    """
+    return repositories.buscar_turmas_disponibilizadas_servidor(
+        codigo_rf, ano_letivo
+    )

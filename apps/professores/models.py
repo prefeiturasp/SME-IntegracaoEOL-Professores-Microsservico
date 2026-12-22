@@ -560,7 +560,9 @@ class AtribuicaoAula(models.Model):
         related_name="atribuicoes",
         db_constraint=False,
     )
-    codigo_unidade_educacao = models.CharField(max_length=20)
+    codigo_unidade_educacao = models.CharField(
+        max_length=20, null=True, blank=True
+    )
     codigo_turma_escola = models.BigIntegerField(null=True, blank=True)
     descricao_turma_escola = models.CharField(
         max_length=200,
@@ -571,8 +573,8 @@ class AtribuicaoAula(models.Model):
     codigo_turma_escola_grade_programa = models.BigIntegerField(
         null=True, blank=True
     )
-    codigo_grade = models.IntegerField()
-    codigo_componente_curricular = models.IntegerField()
+    codigo_grade = models.IntegerField(null=True, blank=True)
+    codigo_componente_curricular = models.IntegerField(null=True, blank=True)
     descricao_componente_curricular = models.CharField(
         max_length=200,
         null=True,
@@ -581,9 +583,9 @@ class AtribuicaoAula(models.Model):
     )
     codigo_serie_grade = models.IntegerField(null=True, blank=True)
     ano_escolar = models.CharField(max_length=5, null=True, blank=True)
-    ano_atribuicao = models.IntegerField()
+    ano_atribuicao = models.IntegerField(null=True, blank=True)
     codigo_etapa_ensino = models.IntegerField(null=True, blank=True)
-    dt_atribuicao_aula = models.DateField()
+    dt_atribuicao_aula = models.DateField(null=True, blank=True)
     dt_disponibilizacao_aulas = models.DateField(null=True, blank=True)
     dt_disponibilizacao_aulas_origem = models.DateField(
         null=True,
@@ -611,6 +613,19 @@ class AtribuicaoAula(models.Model):
     semestre = models.IntegerField(null=True, blank=True)
     duracao_turno = models.IntegerField(null=True, blank=True)
     tipo_turno = models.IntegerField(null=True, blank=True)
+    codigo_rf = models.CharField(max_length=20, null=True, blank=True)
+    cargo_professor = models.BooleanField(default=True, db_default=True)
+    tem_etapa_atribuida = models.BooleanField(default=False, db_default=False)
+    tem_turma_atribuida = models.BooleanField(default=False, db_default=False)
+    tem_turma_disponibilizada = models.BooleanField(
+        default=False, db_default=False
+    )
+    ano_serie_disponibilizada = models.CharField(
+        max_length=10, null=True, blank=True
+    )
+    codigo_etapa_ensino_grade = models.IntegerField(null=True, blank=True)
+    data_inicio_atribuicao = models.DateTimeField(null=True, blank=True)
+    data_fim_turma = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         app_label = "professores"
