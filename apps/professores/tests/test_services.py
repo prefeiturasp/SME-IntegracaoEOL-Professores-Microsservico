@@ -1,11 +1,11 @@
 """Testes dos services do dominio de professores."""
 
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 
-from apps.professores import services
+from apps.professores import repositories, services
+from apps.professores.models import ServidorVinculo
 
 
 def test_atribuicao_verificar_data_converte_data(monkeypatch):
@@ -17,7 +17,7 @@ def test_atribuicao_verificar_data_converte_data(monkeypatch):
         return True
 
     monkeypatch.setattr(
-        services.repositories, "atribuicao_verificar_data", fake
+        repositories, "atribuicao_verificar_data", fake
     )
 
     resultado = services.atribuicao_verificar_data(
@@ -49,7 +49,7 @@ def test_atribuicao_disciplina_data_converte_data(monkeypatch):
         return True
 
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "atribuicao_disciplina_data",
         fake,
     )
@@ -133,7 +133,7 @@ def test_titulares_por_turmas_converte_codigos(monkeypatch):
         chamadas["codigos"] = codigos_turmas
         return [{"turma_id": 2112345}]
 
-    monkeypatch.setattr(services.repositories, "titulares_por_turmas", fake)
+    monkeypatch.setattr(repositories, "titulares_por_turmas", fake)
 
     resultado = services.titulares_por_turmas(["2112345"])
 
@@ -150,7 +150,7 @@ def test_buscar_turmas_professor_todos_anos_delega(monkeypatch):
         return esperado
 
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "buscar_turmas_professor_todos_anos",
         fake,
     )
@@ -168,7 +168,7 @@ def test_titulares_por_turma_delega_filtros(monkeypatch):
         chamadas["args"] = (codigo_turma, codigo_rf)
         return [{"turma_id": codigo_turma}]
 
-    monkeypatch.setattr(services.repositories, "titulares_por_turma", fake)
+    monkeypatch.setattr(repositories, "titulares_por_turma", fake)
 
     resultado = services.titulares_por_turma(
         2112345,
@@ -188,7 +188,7 @@ def test_buscar_abrangencia_funcionario_perfil_delega(monkeypatch):
         return {"abrangencia": None, "dres": []}
 
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "buscar_abrangencia_funcionario_perfil",
         fake,
     )
@@ -207,7 +207,7 @@ def test_turmas_atribuidas_ue_delega(monkeypatch):
         chamadas["args"] = (codigo_rf, cargos, codigo_dre)
         return [{"codigo_turma": 10}]
 
-    monkeypatch.setattr(services.repositories, "turmas_atribuidas_ue", fake)
+    monkeypatch.setattr(repositories, "turmas_atribuidas_ue", fake)
 
     resultado = services.turmas_atribuidas_ue("111", [3360], "108100")
 
@@ -215,19 +215,18 @@ def test_turmas_atribuidas_ue_delega(monkeypatch):
     assert chamadas["args"] == ("111", [3360], "108100")
 
 
-def test_buscar_usuario_eol_sem_rf(monkeypatch):
+@pytest.mark.django_db
+def test_buscar_usuario_eol_sem_rf():
     """Verifique a rejeição de registros sem identificação funcional."""
-
-    def fake(**kwargs):
-        """Retorne um registro sem identificação funcional."""
-        return [SimpleNamespace(codigo_rf=None)]
-
-    monkeypatch.setattr(
-        services.repositories,
-        "buscar_usuario_eol",
-        fake,
+    ServidorVinculo.objects.create(
+        codigo_servidor=100,
+        codigo_rf=None,
+        nome="Ana",
+        cargo_base_id=1,
+        origem="cargo_base",
+        cargo_valido=True,
+        unidade_valida=False,
     )
-
     with pytest.raises(
         ValueError,
         match="Registro funcional não informado",

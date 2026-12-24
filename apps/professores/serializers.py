@@ -371,19 +371,39 @@ class UsuarioEolServidorSerializer(serializers.Serializer):
 
     Nome = serializers.CharField(allow_null=True)
     Cpf = serializers.CharField(allow_null=True)
-    CodigoRf = serializers.CharField(allow_null=True)
+    CodigoRf = serializers.CharField(
+        allow_null=True,
+        help_text="Registro funcional do servidor.",
+    )
 
-    Cargos = UsuarioEolCargoSerializer(many=True)
-    CargosSobrePosto = UsuarioEolCargoSerializer(many=True)
+    Cargos = UsuarioEolCargoSerializer(
+        many=True,
+        help_text="Cargos base do servidor.",
+    )
+    CargosSobrePosto = UsuarioEolCargoSerializer(
+        many=True,
+        help_text="Cargos sobrepostos às nomeações de origem.",
+    )
 
-    FuncoesAtividade = UsuarioEolFuncaoAtividadeSerializer(many=True)
+    FuncoesAtividade = UsuarioEolFuncaoAtividadeSerializer(
+        many=True,
+        help_text="Funções atividade do servidor.",
+    )
     FuncoesExternas = serializers.ListField(
         child=serializers.DictField(),
     )
 
-    TipoLaudo = serializers.CharField(allow_null=True)
-    DataCessasaoLaudo = serializers.DateTimeField(allow_null=True)
-    CodigoServidor = serializers.IntegerField()
+    TipoLaudo = serializers.CharField(
+        allow_null=True,
+        help_text="Tipo de laudo do servidor.",
+    )
+    DataCessasaoLaudo = serializers.DateTimeField(
+        allow_null=True,
+        help_text="Data de cessação do laudo.",
+    )
+    CodigoServidor = serializers.IntegerField(
+        help_text="Código do servidor no EOL.",
+    )
 
     LaudoDreCodigo = serializers.CharField(allow_null=True)
     LaudoUeCodigo = serializers.CharField(allow_null=True)
@@ -525,3 +545,71 @@ class TurmaDisponibilizadaServidorSerializer(serializers.Serializer):
         source="descricao_turma_escola", allow_null=True, allow_blank=True
     )
     Semestre = serializers.IntegerField(source="semestre_disponibilizada")
+
+
+class ServidorPorRfSerializer(serializers.Serializer):
+    """Seleciona a projeção de login pelo registro funcional."""
+
+    codigo_rf = serializers.CharField(
+        max_length=7,
+        help_text="Registro funcional. Preserve os zeros à esquerda.",
+    )
+    historico = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Aplica os critérios de turmas anteriores.",
+    )
+
+
+class ServidorPorCodigoSerializer(serializers.Serializer):
+    """Identifica o servidor para consulta de turmas anteriores."""
+
+    codigo_servidor = serializers.IntegerField(
+        min_value=0,
+        max_value=2147483647,
+        help_text="Código do servidor no EOL.",
+    )
+
+
+class ResumoServidorSerializer(serializers.Serializer):
+    """Descreve um vínculo cadastral do servidor."""
+
+    Rf = serializers.CharField(help_text="Registro funcional do servidor.")
+    Nome = serializers.CharField(help_text="Nome do servidor.")
+    Cpf = serializers.CharField(
+        allow_null=True,
+        help_text="CPF do servidor, quando disponível.",
+    )
+    TipoEscola = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do tipo de escola do vínculo.",
+    )
+    Cargo = serializers.IntegerField(help_text="Código do cargo no EOL.")
+    TipoUnidadeEducacao = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do tipo de unidade do vínculo.",
+    )
+    TipoLaudo = serializers.CharField(
+        allow_null=True,
+        help_text="Tipo de laudo associado ao vínculo.",
+    )
+
+
+class CargoAtividadeServidorSerializer(serializers.Serializer):
+    """Identifica o cargo de origem e sua função ou componente."""
+
+    CdCargo = serializers.IntegerField(help_text="Código do cargo no EOL.")
+    CdTipoFuncao = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do tipo de função atividade, quando houver.",
+    )
+    Sobreposto = serializers.BooleanField(
+        help_text="Indica se o cargo é sobreposto.",
+    )
+    CargoBase = serializers.IntegerField(
+        help_text="Identificador da nomeação de origem.",
+    )
+    ComponenteCurricular = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do componente curricular ativo, quando houver.",
+    )

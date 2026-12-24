@@ -9,6 +9,7 @@ from apps.professores import repositories
 from apps.professores.models import (
     AtribuicaoAula,
     CargoBaseServidor,
+    ContratoExterno,
     Professor,
     TurmaAtribuidaUe,
 )
@@ -1133,7 +1134,7 @@ def test_buscar_abrangencia_exclui_atribuicao_ja_disponibilizada(db):
         },
     ],
 )
-def test_buscar_usuario_eol_identificadores_invalidos(
+def test_buscar_vinculos_servidor_identificadores_invalidos(
     identificadores,
 ):
     """Verifique a rejeição de identificadores inconsistentes."""
@@ -1141,4 +1142,34 @@ def test_buscar_usuario_eol_identificadores_invalidos(
         ValueError,
         match="Informe apenas o código do servidor, o RF ou o CPF.",
     ):
-        repositories.buscar_usuario_eol(**identificadores)
+        repositories.buscar_vinculos_servidor(**identificadores)
+
+
+@pytest.mark.parametrize("outro_contrato", [False, True])
+def test_atribuicao_externa_verifica_vinculo_da_pessoa(
+    atribuicao_externa, outro_contrato
+):
+    """Mantém a atribuição de contrato cancelado se houver outro vigente."""
+    contrato = atribuicao_externa.contrato_externo
+    contrato.dt_cancelamento = date(2024, 7, 1)
+    contrato.save()
+    if outro_contrato:
+        ContratoExterno.objects.create(
+            codigo_contrato=2,
+            pessoa=contrato.pessoa,
+            codigo_tipo_funcao=9,
+            codigo_unidade_educacao="999999",
+        )
+    atribuicao_externa.codigo_motivo_disponibilizacao_externo = 3
+    atribuicao_externa.save()
+    cpf = contrato.pessoa.cpf
+    ue = atribuicao_externa.codigo_unidade_educacao
+    consultas = [
+        repositories.buscar_turmas_professor_escola_ano(cpf, ue, 2024),
+        repositories.buscar_turmas_professor_ano(cpf, 2024),
+        repositories.buscar_turmas_professor_todos_anos(cpf),
+        repositories.atribuicao_turmas_lista(cpf, 138, [2112345]),
+        repositories.professores_atribuidos_turma_disc(2112345, 138),
+    ]
+    for linhas in consultas:
+        assert len(linhas) == int(outro_contrato)

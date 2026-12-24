@@ -1,6 +1,11 @@
 """Views do domínio de funcionários."""
 
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+)
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -13,6 +18,8 @@ from apps.funcionarios.serializers import (
     CargoFuncionarioSerializer,
     ConectaFormacaoFiltroSerializer,
     ConectaFormacaoSerializer,
+    ContextoFuncionalSgpFiltroSerializer,
+    ContextoFuncionalSgpSerializer,
     DadosSigpaeSerializer,
     DreUeCargoSerializer,
     FuncionarioExternoCpfSerializer,
@@ -25,7 +32,9 @@ from apps.funcionarios.serializers import (
     ListaTextoSerializer,
     ListaUUIDSerializer,
     NomeCPFServidorSerializer,
+    ResumoFuncionarioExternoSerializer,
     ResumoFuncionarioSerializer,
+    ResumoPorCpfFiltroSerializer,
     SupervisoresFiltroSerializer,
     SupervisorSerializer,
     UsuarioConectaFormacaoSerializer,
@@ -540,12 +549,166 @@ class SupervisoresDreConsolidadoView(APIView):
         return Response(services.supervisores_dres(codigo_dre))
 
 
+class ContextoFuncionalSgpView(APIView):
+    """Consulta o contexto funcional do SGP e da Sondagem."""
+
+    @extend_schema(
+        tags=_TAG_FUNC,
+        summary="Consultar contexto funcional do SGP",
+        description=(
+            "Por RF, reúne o cadastro atual, o histórico, as etapas do ano "
+            "corrente e as turmas de todos os anos. Por CPF, retorna os "
+            "contratos externos. Omita o filtro de funções para consultar "
+            "todas as funções disponíveis."
+        ),
+        parameters=[ContextoFuncionalSgpFiltroSerializer],
+        examples=[
+            OpenApiExample(
+                "Servidor", value="0012345", parameter_only=("login", "query")
+            ),
+            OpenApiExample(
+                "Funcionário externo",
+                value="00123456789",
+                parameter_only=("login", "query"),
+            ),
+            OpenApiExample(
+                "Duas funções",
+                value=[1, 48],
+                parameter_only=("cd_funcao_externa", "query"),
+            ),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=ContextoFuncionalSgpSerializer,
+                description=(
+                    "Cadastros ausentes são nulos. Coleções sem resultados "
+                    "são listas vazias."
+                ),
+                examples=[
+                    OpenApiExample(
+                        "Consulta por CPF",
+                        value={
+                            "usuario_atual": None,
+                            "usuario_historico": None,
+                            "turmas_atribuidas": [],
+                            "etapas_ensino": [],
+                            "turmas_disponibilizadas": [],
+                            "contratos_externos": [
+                                {
+                                    "pessoa_id": 42,
+                                    "cpf": "00123456789",
+                                    "nome": "Maria Silva",
+                                    "ue_codigo": "000123",
+                                    "funcao": 1,
+                                    "dc_funcao_externo": "PROFESSOR",
+                                    "dc_tipo_funcionario_externo": "EXTERNO",
+                                    "tipo_ue": 2,
+                                    "tipo_escola": 1,
+                                }
+                            ],
+                        },
+                    ),
+                ],
+            ),
+            400: OpenApiResponse(description="Login ou filtro inválido."),
+            403: OpenApiResponse(
+                description="Chave de API ausente ou inválida."
+            ),
+            409: OpenApiResponse(
+                description="RF associado a vários servidores."
+            ),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Reúne os dados do login em uma única resposta.
+
+        Args:
+            request: Login e filtro opcional de funções externas.
+
+        Returns:
+            Contexto do funcionário ou conflito de identificação.
+        """
+        entrada = ContextoFuncionalSgpFiltroSerializer(
+            data=request.query_params
+        )
+        entrada.is_valid(raise_exception=True)
+        try:
+            dados = services.contexto_funcional_sgp(**entrada.validated_data)
+        except ValueError as erro:
+            return Response(
+                {"detail": str(erro)}, status=status.HTTP_409_CONFLICT
+            )
+        return Response(ContextoFuncionalSgpSerializer(dados).data)
+
+
+class ResumoFuncionarioExternoView(APIView):
+    """Consulta o resumo cadastral de funcionários externos."""
+
+    @extend_schema(
+        tags=_TAG_FUNC,
+        summary="Consultar resumo cadastral por CPF",
+        description=(
+            "Consulta o cadastro externo por CPF, inclusive contratos "
+            "encerrados. O campo Cargo identifica a função externa."
+        ),
+        parameters=[ResumoPorCpfFiltroSerializer],
+        examples=[
+            OpenApiExample(
+                "CPF", value="00123456789", parameter_only=("cpf", "query")
+            )
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=ResumoFuncionarioExternoSerializer(many=True),
+                description="Lista vazia quando não há contratos para o CPF.",
+                examples=[
+                    OpenApiExample(
+                        "Funcionário externo",
+                        value={
+                            "Rf": None,
+                            "Nome": "Maria Silva",
+                            "Cpf": "00123456789",
+                            "TipoEscola": 1,
+                            "Cargo": 10,
+                            "TipoUnidadeEducacao": 2,
+                            "TipoLaudo": None,
+                        },
+                    )
+                ],
+            ),
+            400: OpenApiResponse(description="CPF ausente ou inválido."),
+            403: OpenApiResponse(
+                description="Chave de API ausente ou inválida."
+            ),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Consulta os vínculos externos por CPF.
+
+        Args:
+            request: Requisição com o CPF no parâmetro de consulta.
+
+        Returns:
+            Lista de vínculos distintos do funcionário.
+        """
+        filtro = ResumoPorCpfFiltroSerializer(data=request.query_params)
+        filtro.is_valid(raise_exception=True)
+        dados = services.buscar_resumo_por_cpf(filtro.validated_data["cpf"])
+        return Response(
+            ResumoFuncionarioExternoSerializer(dados, many=True).data
+        )
+
+
 class FuncionarioExternoPorCpfView(APIView):
     """Retorna funcionário externo por CPF."""
 
     @extend_schema(
         tags=_TAG_FUNC,
         summary="Buscar funcionário externo por CPF",
+        description=(
+            "Retorna os contratos do funcionário se ele tiver pelo menos "
+            "um contrato não cancelado, mesmo em outra unidade ou função."
+        ),
         parameters=[
             OpenApiParameter("cpf", str, OpenApiParameter.PATH),
         ],

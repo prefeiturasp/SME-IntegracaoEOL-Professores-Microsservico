@@ -27,16 +27,19 @@ from apps.professores.api.views import (
     BuscaTurmasAtribuidasServidorView,
     BuscaTurmasDisponibilizadasServidorView,
     BuscaUsuarioEolView,
+    CargosAtividadesServidorView,
     DisciplinasTurmasAtribuidasUeView,
     ObterNomePeloRFView,
     ObterProfessoresAtribuidosTurmaDiscView,
     ProfessoresAtribuidosTurmaDiscDataView,
+    ResumoServidorView,
     TitularesPorTurmasView,
     TitularesPorTurmaView,
     TitularesPorUeView,
     TitularPorTurmaDisciplinaView,
     TurmasAtribuidasUeView,
     UnidadesAtribuicaoValidaView,
+    UsuarioHistoricoView,
     VerificarValidadeView,
 )
 
@@ -239,5 +242,20 @@ urlpatterns = [
         f"{_BASE_PROF}/servidores/buscar-usuario-eol/",
         BuscaUsuarioEolView.as_view(),
         name="usuario-eol",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/resumo/",
+        ResumoServidorView.as_view(),
+        name="servidor-resumo",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/cargos-atividades/",
+        CargosAtividadesServidorView.as_view(),
+        name="servidor-cargos-atividades",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/buscar-usuario-eol/historico/",
+        UsuarioHistoricoView.as_view(),
+        name="usuario-eol-historico",
     ),
 ]
