@@ -1,11 +1,11 @@
 """Testes dos services do dominio de professores."""
 
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 
 from apps.professores import services
+from apps.professores.models import ServidorVinculo
 
 
 def test_atribuicao_verificar_data_converte_data(monkeypatch):
@@ -215,19 +215,18 @@ def test_turmas_atribuidas_ue_delega(monkeypatch):
     assert chamadas["args"] == ("111", [3360], "108100")
 
 
-def test_buscar_usuario_eol_sem_rf(monkeypatch):
+@pytest.mark.django_db
+def test_buscar_usuario_eol_sem_rf():
     """Verifique a rejeição de registros sem identificação funcional."""
-
-    def fake(**kwargs):
-        """Retorne um registro sem identificação funcional."""
-        return [SimpleNamespace(codigo_rf=None)]
-
-    monkeypatch.setattr(
-        services.repositories,
-        "buscar_usuario_eol",
-        fake,
+    ServidorVinculo.objects.create(
+        codigo_servidor=100,
+        codigo_rf=None,
+        nome="Ana",
+        cargo_base_id=1,
+        origem="cargo_base",
+        cargo_valido=True,
+        unidade_valida=False,
     )
-
     with pytest.raises(
         ValueError,
         match="Registro funcional não informado",

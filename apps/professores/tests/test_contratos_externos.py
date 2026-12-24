@@ -142,6 +142,38 @@ class TestContratosExternos:
         assert resposta.status_code == 400
         assert "cd_funcao_externa" in resposta.json()
 
+    @pytest.mark.parametrize("outros_contratos", [0, 1, 2])
+    def test_cancelamento_por_pessoa(
+        self, client, contrato_externo, outros_contratos
+    ):
+        """Aceita outra função e unidade sem duplicar o contrato consultado."""
+        contrato = contrato_externo
+        contrato.codigo_funcao_externo = 1
+        contrato.dt_cancelamento = date(2020, 1, 1)
+        contrato.save()
+        cpf = contrato.pessoa.cpf
+        for codigo in range(outros_contratos):
+            ContratoExterno.objects.create(
+                codigo_contrato=20 + codigo,
+                pessoa=contrato.pessoa,
+                codigo_tipo_funcao=7,
+                codigo_funcao_externo=2,
+                codigo_unidade_educacao="999999",
+            )
+        ativos = client.get(_url(cpf), _filtros())
+        assert ativos.status_code == 200
+        assert len(ativos.json()) == int(bool(outros_contratos))
+        externo = client.get(
+            f"/api/v1/professores/funcionarios/funcionario-externo/{cpf}/"
+        )
+        if outros_contratos:
+            assert externo.status_code == 200
+            assert len(externo.json()) == outros_contratos + 1
+        else:
+            assert externo.status_code == 204
+        resumo = client.get("/api/v1/funcionarios/resumo/", {"cpf": cpf})
+        assert 1 in {linha["Cargo"] for linha in resumo.json()}
+
     def test_sem_contratos(self, client):
         """Retorna lista vazia quando o CPF não possui contratos elegíveis."""
         resposta = client.get(_url(), _filtros())
