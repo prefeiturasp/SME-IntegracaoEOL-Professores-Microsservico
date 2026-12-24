@@ -5,7 +5,14 @@ from typing import Any
 from rest_framework import serializers
 
 from apps.core.utils import fmt_iso
-from apps.professores.serializers import ResumoServidorSerializer
+from apps.professores.serializers import (
+    ContratoExternoSerializer,
+    EtapaEnsinoServidorSerializer,
+    ResumoServidorSerializer,
+    TurmaAtribuidaServidorSerializer,
+    TurmaDisponibilizadaServidorSerializer,
+    UsuarioEolServidorSerializer,
+)
 
 
 def _campo(instance: Any, nome: str) -> Any:
@@ -201,6 +208,65 @@ class FuncionarioFuncaoExternaSerializer(serializers.Serializer):
     nome_servidor = serializers.CharField()
     codigo_escola = serializers.CharField(allow_null=True)
     data_inicio = serializers.DateField(allow_null=True)
+
+
+class ContextoFuncionalSgpFiltroSerializer(serializers.Serializer):
+    """Identifica servidores por RF e funcionários externos por CPF."""
+
+    login = serializers.RegexField(
+        r"\A(?:[0-9]{1,7}|[0-9]{11})\Z",
+        trim_whitespace=False,
+        help_text="RF de até 7 dígitos ou CPF de 11 dígitos, sem pontuação.",
+        error_messages={"invalid": "Informe um RF ou CPF sem pontuação."},
+    )
+    cd_funcao_externa = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2147483647),
+        required=False,
+        allow_empty=False,
+        max_length=1000,
+        help_text="Somente para CPF. Repita o parâmetro para várias funções.",
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Restringe o filtro de funções externas à consulta por CPF.
+
+        Args:
+            attrs: Parâmetros de consulta validados.
+
+        Returns:
+            Filtros aplicáveis ao login.
+
+        Raises:
+            serializers.ValidationError: Se houver filtro de funções com RF.
+        """
+        if "cd_funcao_externa" in attrs and len(attrs["login"]) != 11:
+            raise serializers.ValidationError(
+                {"cd_funcao_externa": "Filtro disponível somente para CPF."}
+            )
+        return attrs
+
+
+class ContextoFuncionalSgpSerializer(serializers.Serializer):
+    """Agrupa os contratos de resposta das consultas individuais."""
+
+    usuario_atual = UsuarioEolServidorSerializer(
+        allow_null=True, help_text="Cadastro funcional atual por RF."
+    )
+    usuario_historico = UsuarioEolServidorSerializer(
+        allow_null=True, help_text="Cadastro para turmas anteriores por RF."
+    )
+    turmas_atribuidas = TurmaAtribuidaServidorSerializer(
+        many=True, help_text="Atribuições de todos os anos."
+    )
+    etapas_ensino = EtapaEnsinoServidorSerializer(
+        many=True, help_text="Etapas de ensino do ano corrente."
+    )
+    turmas_disponibilizadas = TurmaDisponibilizadaServidorSerializer(
+        many=True, help_text="Turmas disponibilizadas de todos os anos."
+    )
+    contratos_externos = ContratoExternoSerializer(
+        many=True, help_text="Contratos externos consultados por CPF."
+    )
 
 
 class ResumoPorCpfFiltroSerializer(serializers.Serializer):

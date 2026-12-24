@@ -18,6 +18,8 @@ from apps.funcionarios.serializers import (
     CargoFuncionarioSerializer,
     ConectaFormacaoFiltroSerializer,
     ConectaFormacaoSerializer,
+    ContextoFuncionalSgpFiltroSerializer,
+    ContextoFuncionalSgpSerializer,
     DadosSigpaeSerializer,
     DreUeCargoSerializer,
     FuncionarioExternoCpfSerializer,
@@ -545,6 +547,98 @@ class SupervisoresDreConsolidadoView(APIView):
             Resposta HTTP com os supervisores encontrados.
         """
         return Response(services.supervisores_dres(codigo_dre))
+
+
+class ContextoFuncionalSgpView(APIView):
+    """Consulta o contexto funcional do SGP e da Sondagem."""
+
+    @extend_schema(
+        tags=_TAG_FUNC,
+        summary="Consultar contexto funcional do SGP",
+        description=(
+            "Por RF, reúne o cadastro atual, o histórico, as etapas do ano "
+            "corrente e as turmas de todos os anos. Por CPF, retorna os "
+            "contratos externos. Omita o filtro de funções para consultar "
+            "todas as funções disponíveis."
+        ),
+        parameters=[ContextoFuncionalSgpFiltroSerializer],
+        examples=[
+            OpenApiExample(
+                "Servidor", value="0012345", parameter_only=("login", "query")
+            ),
+            OpenApiExample(
+                "Funcionário externo",
+                value="00123456789",
+                parameter_only=("login", "query"),
+            ),
+            OpenApiExample(
+                "Duas funções",
+                value=[1, 48],
+                parameter_only=("cd_funcao_externa", "query"),
+            ),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=ContextoFuncionalSgpSerializer,
+                description=(
+                    "Cadastros ausentes são nulos. Coleções sem resultados "
+                    "são listas vazias."
+                ),
+                examples=[
+                    OpenApiExample(
+                        "Consulta por CPF",
+                        value={
+                            "usuario_atual": None,
+                            "usuario_historico": None,
+                            "turmas_atribuidas": [],
+                            "etapas_ensino": [],
+                            "turmas_disponibilizadas": [],
+                            "contratos_externos": [
+                                {
+                                    "pessoa_id": 42,
+                                    "cpf": "00123456789",
+                                    "nome": "Maria Silva",
+                                    "ue_codigo": "000123",
+                                    "funcao": 1,
+                                    "dc_funcao_externo": "PROFESSOR",
+                                    "dc_tipo_funcionario_externo": "EXTERNO",
+                                    "tipo_ue": 2,
+                                    "tipo_escola": 1,
+                                }
+                            ],
+                        },
+                    ),
+                ],
+            ),
+            400: OpenApiResponse(description="Login ou filtro inválido."),
+            403: OpenApiResponse(
+                description="Chave de API ausente ou inválida."
+            ),
+            409: OpenApiResponse(
+                description="RF associado a vários servidores."
+            ),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Reúne os dados do login em uma única resposta.
+
+        Args:
+            request: Login e filtro opcional de funções externas.
+
+        Returns:
+            Contexto do funcionário ou conflito de identificação.
+        """
+        entrada = ContextoFuncionalSgpFiltroSerializer(
+            data=request.query_params
+        )
+        entrada.is_valid(raise_exception=True)
+        try:
+            dados = services.contexto_funcional_sgp(**entrada.validated_data)
+        except ValueError as erro:
+            return Response(
+                {"detail": str(erro)}, status=status.HTTP_409_CONFLICT
+            )
+        return Response(ContextoFuncionalSgpSerializer(dados).data)
 
 
 class ResumoFuncionarioExternoView(APIView):

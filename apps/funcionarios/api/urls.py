@@ -9,6 +9,7 @@ from apps.funcionarios.api.views import (
     BuscarPorListaRFView,
     CargosFuncionarioView,
     ConectaFormacaoView,
+    ContextoFuncionalSgpView,
     DadosSigpaeView,
     DreUeAtribuicaoCargoView,
     FuncionarioExternoPorCpfView,
@@ -35,6 +36,11 @@ _BASE_FUNCIONARIOS = "professores/funcionarios"
 _BASE_PERFIS = "professores/perfis"
 
 urlpatterns = [
+    path(
+        "funcionarios/contexto-funcional-sgp/",
+        ContextoFuncionalSgpView.as_view(),
+        name="funcionarios-contexto-funcional-sgp",
+    ),
     path(
         "funcionarios/resumo/",
         ResumoFuncionarioExternoView.as_view(),
