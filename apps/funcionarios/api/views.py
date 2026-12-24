@@ -1,6 +1,11 @@
 """Views do domínio de funcionários."""
 
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+)
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -25,7 +30,9 @@ from apps.funcionarios.serializers import (
     ListaTextoSerializer,
     ListaUUIDSerializer,
     NomeCPFServidorSerializer,
+    ResumoFuncionarioExternoSerializer,
     ResumoFuncionarioSerializer,
+    ResumoPorCpfFiltroSerializer,
     SupervisoresFiltroSerializer,
     SupervisorSerializer,
     UsuarioConectaFormacaoSerializer,
@@ -540,12 +547,74 @@ class SupervisoresDreConsolidadoView(APIView):
         return Response(services.supervisores_dres(codigo_dre))
 
 
+class ResumoFuncionarioExternoView(APIView):
+    """Consulta o resumo cadastral de funcionários externos."""
+
+    @extend_schema(
+        tags=_TAG_FUNC,
+        summary="Consultar resumo cadastral por CPF",
+        description=(
+            "Consulta o cadastro externo por CPF, inclusive contratos "
+            "encerrados. O campo Cargo identifica a função externa."
+        ),
+        parameters=[ResumoPorCpfFiltroSerializer],
+        examples=[
+            OpenApiExample(
+                "CPF", value="00123456789", parameter_only=("cpf", "query")
+            )
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=ResumoFuncionarioExternoSerializer(many=True),
+                description="Lista vazia quando não há contratos para o CPF.",
+                examples=[
+                    OpenApiExample(
+                        "Funcionário externo",
+                        value={
+                            "Rf": None,
+                            "Nome": "Maria Silva",
+                            "Cpf": "00123456789",
+                            "TipoEscola": 1,
+                            "Cargo": 10,
+                            "TipoUnidadeEducacao": 2,
+                            "TipoLaudo": None,
+                        },
+                    )
+                ],
+            ),
+            400: OpenApiResponse(description="CPF ausente ou inválido."),
+            403: OpenApiResponse(
+                description="Chave de API ausente ou inválida."
+            ),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Consulta os vínculos externos por CPF.
+
+        Args:
+            request: Requisição com o CPF no parâmetro de consulta.
+
+        Returns:
+            Lista de vínculos distintos do funcionário.
+        """
+        filtro = ResumoPorCpfFiltroSerializer(data=request.query_params)
+        filtro.is_valid(raise_exception=True)
+        dados = services.buscar_resumo_por_cpf(filtro.validated_data["cpf"])
+        return Response(
+            ResumoFuncionarioExternoSerializer(dados, many=True).data
+        )
+
+
 class FuncionarioExternoPorCpfView(APIView):
     """Retorna funcionário externo por CPF."""
 
     @extend_schema(
         tags=_TAG_FUNC,
         summary="Buscar funcionário externo por CPF",
+        description=(
+            "Retorna os contratos do funcionário se ele tiver pelo menos "
+            "um contrato não cancelado, mesmo em outra unidade ou função."
+        ),
         parameters=[
             OpenApiParameter("cpf", str, OpenApiParameter.PATH),
         ],

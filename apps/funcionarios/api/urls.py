@@ -20,6 +20,7 @@ from apps.funcionarios.api.views import (
     FuncionariosUEView,
     NomeCPFServidorView,
     NomeUsuarioEOLView,
+    ResumoFuncionarioExternoView,
     ServidorAtivoView,
     SupervisoresDreConsolidadoView,
     SupervisoresPorDreView,
@@ -34,6 +35,11 @@ _BASE_FUNCIONARIOS = "professores/funcionarios"
 _BASE_PERFIS = "professores/perfis"
 
 urlpatterns = [
+    path(
+        "funcionarios/resumo/",
+        ResumoFuncionarioExternoView.as_view(),
+        name="funcionarios-resumo",
+    ),
     path(
         "funcionarios/<str:cpf>/contratos-externos-ativos/",
         ContratosExternosView.as_view(),

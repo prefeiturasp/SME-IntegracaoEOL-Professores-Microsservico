@@ -226,6 +226,18 @@ def usuarios_conecta_formacao(perfis: list) -> list[dict]:
     return repositories.usuarios_conecta_formacao(perfis)
 
 
+def buscar_resumo_por_cpf(cpf: str) -> list[dict[str, Any]]:
+    """Obtém o resumo cadastral de um funcionário externo.
+
+    Args:
+        cpf: CPF com 11 dígitos, sem pontuação.
+
+    Returns:
+        Vínculos distintos ou uma lista vazia quando não há contratos.
+    """
+    return repositories.buscar_resumo_por_cpf(cpf)
+
+
 def funcionario_externo_por_cpf(cpf: str) -> list[dict] | None:
     """Retorna funcionario externo por CPF.
 

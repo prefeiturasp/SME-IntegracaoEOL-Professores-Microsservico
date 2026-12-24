@@ -32,6 +32,7 @@ from apps.professores.models import (
     Professor,
     UnidadeEducacional,
 )
+from apps.professores.repositories import pessoa_com_contrato_nao_cancelado
 
 _GUID_VAZIO = "00000000-0000-0000-0000-000000000000"
 MENSAGEM_ERRO_LEGADO = (
@@ -1103,6 +1104,29 @@ def usuarios_conecta_formacao(perfis: list) -> list[dict]:
     return _deduplicar_dicts(rows)
 
 
+def buscar_resumo_por_cpf(cpf: str) -> list[dict[str, Any]]:
+    """Consulta as combinações distintas de função, escola e unidade.
+
+    Args:
+        cpf: CPF com 11 dígitos.
+
+    Returns:
+        Dados cadastrais e funcionais distintos para o CPF.
+    """
+    return list(
+        ContratoExterno.objects.filter(pessoa__cpf=cpf)
+        .values(
+            Nome=F("pessoa__nome"),
+            Cpf=F("pessoa__cpf"),
+            TipoEscola=F("codigo_tipo_escola"),
+            Cargo=F("codigo_funcao_externo"),
+            TipoUnidadeEducacao=F("codigo_tipo_ue"),
+        )
+        .distinct()
+        .order_by("TipoEscola", "Cargo", "TipoUnidadeEducacao")
+    )
+
+
 def funcionario_externo_por_cpf(cpf: str) -> list[dict] | None:
     """Retorna dados de funcionário externo por CPF.
 
@@ -1113,7 +1137,9 @@ def funcionario_externo_por_cpf(cpf: str) -> list[dict] | None:
         Contratos externos do funcionário, ou ``None`` quando não houver.
     """
     contratos = list(
-        ContratoExterno.objects.filter(pessoa__cpf=cpf)
+        ContratoExterno.objects.filter(
+            pessoa_com_contrato_nao_cancelado(), pessoa__cpf=cpf
+        )
         .select_related("pessoa")
         .order_by("codigo_contrato")
     )

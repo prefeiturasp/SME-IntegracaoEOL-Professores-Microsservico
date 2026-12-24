@@ -5,6 +5,7 @@ from typing import Any
 from rest_framework import serializers
 
 from apps.core.utils import fmt_iso
+from apps.professores.serializers import ResumoServidorSerializer
 
 
 def _campo(instance: Any, nome: str) -> Any:
@@ -200,6 +201,38 @@ class FuncionarioFuncaoExternaSerializer(serializers.Serializer):
     nome_servidor = serializers.CharField()
     codigo_escola = serializers.CharField(allow_null=True)
     data_inicio = serializers.DateField(allow_null=True)
+
+
+class ResumoPorCpfFiltroSerializer(serializers.Serializer):
+    """Valida o CPF informado na consulta de funcionários externos."""
+
+    cpf = serializers.RegexField(
+        r"\A[0-9]{11}\Z",
+        trim_whitespace=False,
+        min_length=11,
+        max_length=11,
+        help_text="CPF com 11 dígitos, sem pontuação.",
+    )
+
+
+class ResumoFuncionarioExternoSerializer(ResumoServidorSerializer):
+    """Mantém o formato do resumo por RF para os contratos externos."""
+
+    Rf = serializers.CharField(
+        read_only=True,
+        allow_null=True,
+        default=None,
+        help_text="Nulo para funcionários externos.",
+    )
+    Cargo = serializers.IntegerField(
+        allow_null=True, help_text="Código da função externa."
+    )
+    TipoLaudo = serializers.CharField(
+        read_only=True,
+        allow_null=True,
+        default=None,
+        help_text="Nulo para funcionários externos.",
+    )
 
 
 class FuncionarioExternoCpfSerializer(serializers.Serializer):
