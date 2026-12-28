@@ -86,6 +86,21 @@ class _Aula(NamedTuple):
     escola: int | None
 
 
+def _funcao_vigente(funcao: ServidorVinculo, agora: datetime) -> bool:
+    """Verifica a vigência da função na data da consulta.
+
+    Args:
+        funcao: Vínculo de função atividade.
+        agora: Instante de referência.
+
+    Returns:
+        Indica se a função integra o cadastro atual.
+    """
+    if funcao.fim is None:
+        return funcao.cancelamento is None
+    return funcao.fim > agora
+
+
 def _atividades_atuais(
     item: _Nomeacao, agora: datetime
 ) -> Iterator[_Atividade]:
@@ -99,10 +114,7 @@ def _atividades_atuais(
         Funções com a unidade, a escola e a data de designação.
     """
     for funcao in item.origens[_FUNCAO]:
-        if funcao.fim is None:
-            if funcao.cancelamento is not None:
-                continue
-        elif funcao.fim <= agora:
+        if not _funcao_vigente(funcao, agora):
             continue
         tipos = []
         if funcao.unidade_valida and funcao.tipo_unidade != 3:
@@ -149,6 +161,112 @@ def _aulas_cadastro(
     return aulas or {_Aula(None, None, None)}
 
 
+def _lotacoes_cadastro(
+    item: _Nomeacao, agora: datetime, historico: bool
+) -> list[ServidorVinculo]:
+    """Seleciona as lotações da nomeação para o período consultado.
+
+    Args:
+        item: Nomeação com suas lotações.
+        agora: Instante de referência.
+        historico: Seleciona lotações encerradas.
+
+    Returns:
+        Lotações aplicáveis ao cadastro.
+    """
+    lotacoes = item.origens["lotacao"]
+    if historico:
+        return _encerrados(lotacoes, agora)
+    return [
+        v
+        for v in lotacoes
+        if v.cancelamento is None
+        and (v.fim is None or timezone.localtime(v.fim).date() >= agora.date())
+    ]
+
+
+def _tipo_laudo_atual(item: _Nomeacao) -> str | None:
+    """Obtém o tipo do último laudo sem cessação.
+
+    Args:
+        item: Nomeação com seus laudos.
+
+    Returns:
+        Tipo do laudo ou None quando não há laudo vigente.
+    """
+    laudo = max(
+        (v for v in item.origens["laudo"] if v.fim is None),
+        key=lambda v: v.codigo_laudo or 0,
+        default=None,
+    )
+    return laudo.tipo_laudo if laudo else None
+
+
+def _montar_cadastro(
+    base: ServidorVinculo,
+    lotacao: ServidorVinculo | None,
+    atividade: _Atividade,
+    sobreposto: ServidorVinculo | None,
+    aula: _Aula,
+    tipo_laudo: str | None,
+    historico: bool,
+) -> _CadastroServidor:
+    """Monta uma linha do cadastro a partir dos vínculos da nomeação.
+
+    Args:
+        base: Cargo base da nomeação.
+        lotacao: Lotação selecionada, se houver.
+        atividade: Função e unidade de exercício.
+        sobreposto: Cargo sobreposto, se houver.
+        aula: Dados da atribuição.
+        tipo_laudo: Tipo do laudo selecionado.
+        historico: Indica o cadastro de turmas anteriores.
+
+    Returns:
+        Dados do servidor e dos vínculos selecionados.
+    """
+    escola = aula.escola
+    data_lotacao = unidade = None
+    if lotacao:
+        data_lotacao = lotacao.fim if historico else lotacao.inicio
+        unidade = lotacao.tipo_unidade
+        if escola is None:
+            escola = lotacao.tipo_escola
+
+    id_sobreposto = cargo_sobreposto = None
+    escola_sobreposto = unidade_sobreposto = None
+    if sobreposto:
+        id_sobreposto = sobreposto.cargo_sobreposto_id
+        cargo_sobreposto = sobreposto.codigo_cargo
+        unidade_sobreposto = sobreposto.tipo_unidade
+        if sobreposto.unidade_valida:
+            escola_sobreposto = sobreposto.tipo_escola
+
+    return _CadastroServidor(
+        codigo_servidor=base.codigo_servidor,
+        codigo_rf=base.codigo_rf,
+        nome=base.nome,
+        cpf=None if historico else base.cpf,
+        tipo_laudo=tipo_laudo,
+        cargo_base_id=base.cargo_base_id,
+        cargo_base=base.codigo_cargo,
+        codigo_cargo_sobreposto_referencia=(
+            None if historico else cargo_sobreposto
+        ),
+        codigo_componente_curricular=aula.componente,
+        data_atribuicao=aula.data or data_lotacao or atividade.data,
+        tipo_escola_cargo_base=escola,
+        tipo_unidade_educacao_base=unidade,
+        cargo_sobreposto_id=id_sobreposto,
+        codigo_cargo_sobreposto=cargo_sobreposto,
+        tipo_escola_cargo_sobreposto=escola_sobreposto,
+        tipo_unidade_educacao_sobre=unidade_sobreposto,
+        codigo_funcao_atividade=atividade.codigo,
+        tipo_escola_funcao_atividade=atividade.escola,
+        tipo_unidade_educacao_funcao_atividade=atividade.unidade,
+    )
+
+
 def _projecoes_cadastro(
     item: _Nomeacao, agora: datetime, *, historico: bool
 ) -> Iterator[_CadastroServidor]:
@@ -163,34 +281,23 @@ def _projecoes_cadastro(
         Combinações distintas dos campos de retorno, mesmo sem aula.
     """
     base = item.base
-    lotacoes: list[ServidorVinculo | None]
-    atividades: list[_Atividade]
-    laudo = None
+    if not historico and (
+        base.fim is not None or base.cancelamento is not None
+    ):
+        return
+
+    lotacoes = _lotacoes_cadastro(item, agora, historico)
     if historico:
-        lotacoes = [*_encerrados(item.origens["lotacao"], agora)]
         atividades = [
             _Atividade(f.codigo_funcao, f.tipo_escola, f.tipo_unidade, f.fim)
             for f in _encerrados(item.origens[_FUNCAO], agora)
         ]
+        tipo_laudo = None
     else:
-        if base.fim is not None or base.cancelamento is not None:
-            return
-        lotacoes = [
-            v
-            for v in item.origens["lotacao"]
-            if v.cancelamento is None
-            and (
-                v.fim is None
-                or timezone.localtime(v.fim).date() >= agora.date()
-            )
-        ]
         atividades = list(_atividades_atuais(item, agora))
-        laudo = max(
-            (v for v in item.origens["laudo"] if v.fim is None),
-            key=lambda v: v.codigo_laudo or 0,
-            default=None,
-        )
-    sobrepostos: list[ServidorVinculo | None] = list(item.sobrepostos(agora))
+        tipo_laudo = _tipo_laudo_atual(item)
+
+    sobrepostos = list(item.sobrepostos(agora))
     vistos = set()
     for lot, func, sobre, aula in product(
         lotacoes or [None],
@@ -198,34 +305,8 @@ def _projecoes_cadastro(
         sobrepostos or [None],
         _aulas_cadastro(item, agora, historico),
     ):
-        data_lotacao = lot and (lot.fim if historico else lot.inicio)
-        escola = (
-            aula.escola if aula.escola is not None else lot and lot.tipo_escola
-        )
-        registro = _CadastroServidor(
-            codigo_servidor=base.codigo_servidor,
-            codigo_rf=base.codigo_rf,
-            nome=base.nome,
-            cpf=None if historico else base.cpf,
-            tipo_laudo=laudo and laudo.tipo_laudo,
-            cargo_base_id=base.cargo_base_id,
-            cargo_base=base.codigo_cargo,
-            codigo_cargo_sobreposto_referencia=(
-                None if historico else sobre and sobre.codigo_cargo
-            ),
-            codigo_componente_curricular=aula.componente,
-            data_atribuicao=aula.data or data_lotacao or func.data,
-            tipo_escola_cargo_base=escola,
-            tipo_unidade_educacao_base=lot and lot.tipo_unidade,
-            cargo_sobreposto_id=sobre and sobre.cargo_sobreposto_id,
-            codigo_cargo_sobreposto=sobre and sobre.codigo_cargo,
-            tipo_escola_cargo_sobreposto=(
-                sobre.tipo_escola if sobre and sobre.unidade_valida else None
-            ),
-            tipo_unidade_educacao_sobre=sobre and sobre.tipo_unidade,
-            codigo_funcao_atividade=func.codigo,
-            tipo_escola_funcao_atividade=func.escola,
-            tipo_unidade_educacao_funcao_atividade=func.unidade,
+        registro = _montar_cadastro(
+            base, lot, func, sobre, aula, tipo_laudo, historico
         )
         if registro not in vistos:
             vistos.add(registro)
