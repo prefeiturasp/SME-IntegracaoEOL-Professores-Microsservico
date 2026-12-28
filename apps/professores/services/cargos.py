@@ -184,6 +184,21 @@ def buscar_resumo_servidor(
     return list(resultados.values())
 
 
+def _cargo_elegivel(cargo: _Cargo, historico: bool) -> bool:
+    """Verifica se o cargo pertence ao recorte da consulta de atividades.
+
+    Args:
+        cargo: Cargo da nomeação.
+        historico: Indica se a consulta abrange anos anteriores.
+
+    Returns:
+        Indica se o cargo deve participar do agrupamento.
+    """
+    if historico:
+        return cargo.codigo in _CARGOS_HISTORICOS
+    return cargo.escola is None or cargo.escola in _ESCOLAS
+
+
 def buscar_cargos_atividades(
     rf: str, *, historico: bool
 ) -> list[dict[str, Any]]:
@@ -202,9 +217,7 @@ def buscar_cargos_atividades(
     )
     for item in _nomeacoes(codigo_rf=rf):
         for cargo in _cargos(item, agora, historico=historico):
-            if historico and cargo.codigo not in _CARGOS_HISTORICOS:
-                continue
-            if not historico and cargo.escola not in (*_ESCOLAS, None):
+            if not _cargo_elegivel(cargo, historico):
                 continue
             chave = (
                 item.base.cargo_base_id,
