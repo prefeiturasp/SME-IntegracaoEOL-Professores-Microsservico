@@ -1103,7 +1103,7 @@ def test_buscar_abrangencia_exclui_atribuicao_ja_disponibilizada(db):
     )
     AtribuicaoAula.objects.create(
         codigo_turma_escola=2110002,
-        dt_disponibilizacao_aulas=date(hoje.year, 12, 22),
+        dt_disponibilizacao_aulas=hoje + timedelta(days=1),
         **comum,
     )
 
