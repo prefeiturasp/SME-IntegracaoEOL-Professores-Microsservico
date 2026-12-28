@@ -6,6 +6,8 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+_DESCRICAO_RF = "Registro funcional do servidor."
+
 
 class ContratoExternoFiltroSerializer(serializers.Serializer):
     """Valida o CPF sem converter ou remover zeros à esquerda."""
@@ -373,7 +375,7 @@ class UsuarioEolServidorSerializer(serializers.Serializer):
     Cpf = serializers.CharField(allow_null=True)
     CodigoRf = serializers.CharField(
         allow_null=True,
-        help_text="Registro funcional do servidor.",
+        help_text=_DESCRICAO_RF,
     )
 
     Cargos = UsuarioEolCargoSerializer(
@@ -434,7 +436,7 @@ class UsuarioEolConsultaSerializer(serializers.Serializer):
     codigo_rf = serializers.CharField(
         required=False,
         max_length=7,
-        help_text="Registro funcional do servidor.",
+        help_text=_DESCRICAO_RF,
     )
 
     cpf = serializers.RegexField(
@@ -574,7 +576,7 @@ class ServidorPorCodigoSerializer(serializers.Serializer):
 class ResumoServidorSerializer(serializers.Serializer):
     """Descreve um vínculo cadastral do servidor."""
 
-    Rf = serializers.CharField(help_text="Registro funcional do servidor.")
+    Rf = serializers.CharField(help_text=_DESCRICAO_RF)
     Nome = serializers.CharField(help_text="Nome do servidor.")
     Cpf = serializers.CharField(
         allow_null=True,
