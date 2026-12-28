@@ -21,6 +21,7 @@ from apps.professores.serializers import (
     AtribuicaoTurmaSerializer,
     AutoCompleteSerializer,
     BuscaProfessorPorRfQuerySerializer,
+    CargoAtividadeServidorSerializer,
     ContratoExternoFiltroSerializer,
     ContratoExternoSerializer,
     DisciplinaTurmaAtribuidaUeSerializer,
@@ -30,6 +31,9 @@ from apps.professores.serializers import (
     ProfessorEscolaSerializer,
     ProfessorPerfilSerializer,
     ResumoSerializer,
+    ResumoServidorSerializer,
+    ServidorPorCodigoSerializer,
+    ServidorPorRfSerializer,
     TitularPorTurmaSerializer,
     TitularSerializer,
     TitularTurmaSerializer,
@@ -52,10 +56,10 @@ class ContratosExternosView(APIView):
         tags=["Funcionarios"],
         summary="Obter contratos externos ativos por CPF e funções externas",
         description=(
-            "Retorna os contratos externos do CPF informado, sem motivo "
-            "de desligamento e vinculados a uma das funções solicitadas, "
-            "independentemente da data de cancelamento. Cada contrato "
-            "gera um item; funções podem se repetir."
+            "Exige que o CPF tenha pelo menos um contrato não cancelado. "
+            "Retorna os contratos das funções solicitadas sem motivo de "
+            "desligamento, inclusive os cancelados. Cada contrato gera "
+            "um item e as funções podem se repetir."
         ),
         parameters=[
             OpenApiParameter(
@@ -1359,6 +1363,81 @@ class AdministradorSgpEscolaView(APIView):
         return Response(list(administradores), status=status.HTTP_200_OK)
 
 
+_EXEMPLO_CODIGO = OpenApiExample(
+    "Código do servidor",
+    value=123,
+    parameter_only=("codigo_servidor", "query"),
+)
+_EXEMPLO_RF = OpenApiExample(
+    "Registro funcional",
+    value="0012345",
+    parameter_only=("codigo_rf", "query"),
+)
+_EXEMPLOS_RF = [
+    _EXEMPLO_RF,
+    OpenApiExample(
+        "Atual", value=False, parameter_only=("historico", "query")
+    ),
+    OpenApiExample(
+        "Turmas anteriores", value=True, parameter_only=("historico", "query")
+    ),
+]
+_EXEMPLO_SERVIDOR = OpenApiExample(
+    "Servidor com cargo sem atribuição",
+    response_only=True,
+    value={
+        "Nome": "Ana",
+        "Cpf": None,
+        "CodigoRf": "0012345",
+        "Cargos": [
+            {
+                "TipoEscola": 0,
+                "Id": 42,
+                "Codigo": 3239,
+                "Descricao": None,
+                "PossuiCargoSobrePosto": False,
+                "CodigoCargoSobrePostoReferencia": None,
+                "TipoUnidadeEducacao": 0,
+                "ComponentesCurriculares": [],
+                "CodigoComponenteCurricular": 0,
+                "CodigoTurma": None,
+                "CodigoUe": None,
+                "DescricaoUe": None,
+                "CodigoDre": None,
+                "FuncaoAtividade": None,
+                "DataAtribuicao": None,
+                "EhCargoEmei": False,
+                "EhCargoSgp": False,
+                "PossuiFuncaoAtividade": False,
+            }
+        ],
+        "CargosSobrePosto": [],
+        "FuncoesAtividade": [],
+        "FuncoesExternas": [],
+        "TipoLaudo": None,
+        "DataCessasaoLaudo": None,
+        "CodigoServidor": 123,
+        "LaudoDreCodigo": None,
+        "LaudoUeCodigo": None,
+        "LaudoUeDescricao": None,
+        "LaudoTipoEscola": None,
+        "LaudoTipoUnidade": None,
+        "EhProfessorSgp": False,
+        "PossuiCargoEmEmei": False,
+        "PossuiCargoSobrePostoEmEmei": False,
+        "EhProfessorEmei": False,
+        "EhProfessorReadaptado": False,
+        "PossuiAfastamentoDefinitivo": False,
+        "LaudoEhValido": True,
+        "PossuiLaudoAtivo": False,
+    },
+)
+_ERROS_SERVIDOR = {
+    400: OpenApiResponse(description="Parâmetros de consulta inválidos."),
+    403: OpenApiResponse(description="Chave de API ausente ou inválida."),
+}
+
+
 class BuscaUsuarioEolView(APIView):
     """Disponibilize a consulta dos dados funcionais do servidor."""
 
@@ -1372,6 +1451,14 @@ class BuscaUsuarioEolView(APIView):
             "código do servidor, RF ou CPF."
         ),
         parameters=[UsuarioEolConsultaSerializer],
+        examples=[
+            _EXEMPLO_CODIGO,
+            _EXEMPLO_RF,
+            OpenApiExample(
+                "CPF", value="00123456789", parameter_only=("cpf", "query")
+            ),
+            _EXEMPLO_SERVIDOR,
+        ],
         responses={
             200: UsuarioEolServidorSerializer,
             204: OpenApiResponse(
@@ -1600,3 +1687,153 @@ class BuscaTurmasDisponibilizadasServidorView(APIView):
 
         serializer = TurmaDisponibilizadaServidorSerializer(turmas, many=True)
         return Response(serializer.data)
+
+
+class UsuarioHistoricoView(APIView):
+    """Consulta o servidor para acesso às turmas anteriores."""
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Consultar vínculos históricos por código do servidor",
+        description=(
+            "Consulta o cadastro para turmas anteriores pelo código do "
+            "servidor no EOL. Inclui cargos sem atribuição."
+        ),
+        parameters=[ServidorPorCodigoSerializer],
+        examples=[_EXEMPLO_CODIGO, _EXEMPLO_SERVIDOR],
+        responses={
+            200: UsuarioEolServidorSerializer,
+            204: OpenApiResponse(description="Servidor não encontrado."),
+            **_ERROS_SERVIDOR,
+            409: OpenApiResponse(
+                description="Identificação funcional inconsistente."
+            ),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Obtém o histórico funcional.
+
+        Args:
+            request: Consulta por código de servidor.
+
+        Returns:
+            Usuário com vínculos ou resposta sem conteúdo.
+        """
+        entrada = ServidorPorCodigoSerializer(data=request.query_params)
+        entrada.is_valid(raise_exception=True)
+        try:
+            usuario = services.buscar_usuario_historico(
+                **entrada.validated_data
+            )
+        except ValueError as exc:
+            return Response(
+                {"detail": str(exc)}, status=status.HTTP_409_CONFLICT
+            )
+        if usuario is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(UsuarioEolServidorSerializer(usuario).data)
+
+
+class ResumoServidorView(APIView):
+    """Consultar resumo cadastral por RF."""
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Consultar resumo cadastral por RF",
+        description=(
+            "Retorna identificação, cargo, tipos de escola e unidade e laudo. "
+            "Use `historico=true` para consultar os laudos aplicáveis às "
+            "turmas anteriores, mantendo os vínculos atuais."
+        ),
+        parameters=[ServidorPorRfSerializer],
+        examples=_EXEMPLOS_RF,
+        responses={
+            200: OpenApiResponse(
+                response=ResumoServidorSerializer(many=True),
+                description="Lista vazia se não houver vínculos.",
+                examples=[
+                    OpenApiExample(
+                        "Resumo cadastral",
+                        value={
+                            "Rf": "0012345",
+                            "Nome": "Ana",
+                            "Cpf": None,
+                            "TipoEscola": 1,
+                            "Cargo": 3239,
+                            "TipoUnidadeEducacao": 1,
+                            "TipoLaudo": None,
+                        },
+                    )
+                ],
+            ),
+            **_ERROS_SERVIDOR,
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Consulta os vínculos do RF.
+
+        Args:
+            request: Registro funcional e indicador de histórico.
+
+        Returns:
+            Lista de resultados do recorte solicitado.
+        """
+        entrada = ServidorPorRfSerializer(data=request.query_params)
+        entrada.is_valid(raise_exception=True)
+        dados = entrada.validated_data
+        linhas = services.buscar_resumo_servidor(
+            dados["codigo_rf"], historico=dados["historico"]
+        )
+        return Response(ResumoServidorSerializer(linhas, many=True).data)
+
+
+class CargosAtividadesServidorView(APIView):
+    """Consultar cargos e atividades por RF."""
+
+    @extend_schema(
+        tags=_TAG_PROF,
+        summary="Consultar cargos e atividades por RF",
+        description=(
+            "Retorna cargos, funções, componentes e a nomeação de origem. "
+            "Use `historico=true` para consultar os anos anteriores."
+        ),
+        parameters=[ServidorPorRfSerializer],
+        examples=_EXEMPLOS_RF,
+        responses={
+            200: OpenApiResponse(
+                response=CargoAtividadeServidorSerializer(many=True),
+                description="Lista vazia se não houver vínculos.",
+                examples=[
+                    OpenApiExample(
+                        "Cargo com componente",
+                        value={
+                            "CdCargo": 3239,
+                            "CdTipoFuncao": None,
+                            "Sobreposto": False,
+                            "CargoBase": 42,
+                            "ComponenteCurricular": 7,
+                        },
+                    )
+                ],
+            ),
+            **_ERROS_SERVIDOR,
+        },
+    )
+    def get(self, request: Request) -> Response:
+        """Consulta os vínculos do RF.
+
+        Args:
+            request: Registro funcional e indicador de histórico.
+
+        Returns:
+            Lista de resultados do recorte solicitado.
+        """
+        entrada = ServidorPorRfSerializer(data=request.query_params)
+        entrada.is_valid(raise_exception=True)
+        dados = entrada.validated_data
+        linhas = services.buscar_cargos_atividades(
+            dados["codigo_rf"], historico=dados["historico"]
+        )
+        return Response(
+            CargoAtividadeServidorSerializer(linhas, many=True).data
+        )

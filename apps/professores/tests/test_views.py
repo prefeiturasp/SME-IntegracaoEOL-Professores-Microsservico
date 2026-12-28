@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.professores.models import (
     AtribuicaoAula,
     CargoBaseServidor,
-    UsuarioEolServidor,
+    ServidorVinculo,
 )
 from conftest import date_to_ticks
 
@@ -1490,7 +1490,9 @@ class TestE01AdministradorSgpEscola:
 
     def test_retorna_lista_de_rfs_da_escola(self, client, administradores):
         """Deve retornar lista de RFs da escola."""
-        res = client.get(f"{_BASE}/professores/escolas/019251/administrador-sgp")
+        res = client.get(
+            f"{_BASE}/professores/escolas/019251/administrador-sgp"
+        )
 
         assert res.status_code == 200
         assert isinstance(res.data, list)
@@ -1502,7 +1504,9 @@ class TestE01AdministradorSgpEscola:
         self, client, administradores
     ):
         """Deve retornar lista vazia quando escola não tem administradores."""
-        res = client.get(f"{_BASE}/professores/escolas/999999/administrador-sgp")
+        res = client.get(
+            f"{_BASE}/professores/escolas/999999/administrador-sgp"
+        )
 
         assert res.status_code == 200
         assert res.data == []
@@ -1511,14 +1515,18 @@ class TestE01AdministradorSgpEscola:
         self, client, administradores
     ):
         """Deve aceitar código UE com zeros à esquerda."""
-        res = client.get(f"{_BASE}/professores/escolas/019251/administrador-sgp")
+        res = client.get(
+            f"{_BASE}/professores/escolas/019251/administrador-sgp"
+        )
 
         assert res.status_code == 200
         assert len(res.data) == 2
 
     def test_escola_sem_dados_retorna_vazio(self, client, db):
         """Deve retornar lista vazia quando não há dados sincronizados."""
-        res = client.get(f"{_BASE}/professores/escolas/108500/administrador-sgp")
+        res = client.get(
+            f"{_BASE}/professores/escolas/108500/administrador-sgp"
+        )
 
         assert res.status_code == 200
         assert res.data == []
@@ -1540,47 +1548,45 @@ class TestBuscaUsuarioEol:
             "codigo_rf": "0012345",
             "nome": "Ana Silva",
             "cpf": "00123456789",
-            "cargo_id": 200,
             "cargo_base_id": 200,
-            "cargo_base": 32,
-            "tipo_escola_cargo_base": 1,
-            "tipo_unidade_educacao_base": 1,
-            "codigo_componente_curricular": 138,
+            "codigo_cargo": 32,
+            "cargo_valido": True,
+            "unidade_valida": True,
+            "tipo_escola": 1,
+            "tipo_unidade": 1,
         }
-
-        UsuarioEolServidor.objects.create(
-            **dados,
-            tipo_laudo="R",
-            cargo_sobreposto_id=300,
-            cargo_sobreposto_objeto_id=300,
-            codigo_cargo_sobreposto=337,
-            codigo_cargo_sobreposto_referencia=337,
-            tipo_escola_cargo_sobreposto=2,
-            tipo_unidade_educacao_sobre=1,
-            codigo_funcao_atividade=15,
-            tipo_escola_funcao_atividade=1,
-            tipo_unidade_educacao_funcao_atividade=1,
-            data_atribuicao=timezone.make_aware(
+        for origem, campos in [
+            ("cargo_base", {}),
+            ("lotacao", {}),
+            ("laudo", {"tipo_laudo": "R"}),
+            ("funcao_atividade", {"codigo_funcao": 15}),
+            (
+                "cargo_sobreposto",
+                {
+                    "cargo_sobreposto_id": 300,
+                    "codigo_cargo": 337,
+                    "tipo_escola": 2,
+                },
+            ),
+            ("cargo_base", {"cargo_base_id": 201}),
+            (
+                "cargo_base",
+                {
+                    "codigo_servidor": 101,
+                    "codigo_rf": "0012346",
+                    "cpf": "00123456780",
+                    "cargo_base_id": 202,
+                },
+            ),
+        ]:
+            ServidorVinculo.objects.create(origem=origem, **(dados | campos))
+        AtribuicaoAula.objects.create(
+            cargo_base_id=200,
+            codigo_componente_curricular=138,
+            ano_atribuicao=timezone.localdate().year,
+            data_atribuicao_origem=timezone.make_aware(
                 datetime(2026, 2, 1, 8, 30, 0, 123000),
             ),
-        )
-
-        UsuarioEolServidor.objects.create(
-            **{
-                **dados,
-                "cargo_id": 201,
-                "cargo_base_id": 201,
-                "codigo_componente_curricular": None,
-            }
-        )
-
-        UsuarioEolServidor.objects.create(
-            **{
-                **dados,
-                "codigo_servidor": 101,
-                "codigo_rf": "0012346",
-                "cpf": "00123456780",
-            }
         )
 
     @pytest.mark.parametrize(
@@ -1737,14 +1743,15 @@ class TestBuscaUsuarioEol:
         assert dados["PossuiLaudoAtivo"] is False
 
     def test_usuario_sem_cargos_validos(self, client):
-        UsuarioEolServidor.objects.create(
+        ServidorVinculo.objects.create(
             codigo_servidor=100,
             codigo_rf="0012345",
-            cargo_id=0,
             cargo_base_id=0,
-            cargo_base=32,
-            cargo_sobreposto_id=0,
-            cargo_sobreposto_objeto_id=0,
+            origem="cargo_base",
+            codigo_cargo=32,
+            cargo_valido=True,
+            unidade_valida=False,
+            nome="Ana",
         )
 
         res = client.get(
@@ -1759,13 +1766,16 @@ class TestBuscaUsuarioEol:
 
     def test_cpf_com_multiplos_vinculos(self, client, usuario_eol):
         """Verifique a rejeição de identificações funcionais distintas."""
-        UsuarioEolServidor.objects.create(
+        ServidorVinculo.objects.create(
             codigo_servidor=102,
             codigo_rf="0012347",
             cpf="00123456789",
-            cargo_id=300,
             cargo_base_id=300,
-            cargo_base=32,
+            origem="cargo_base",
+            codigo_cargo=32,
+            cargo_valido=True,
+            unidade_valida=False,
+            nome="Ana",
         )
 
         res = client.get(
