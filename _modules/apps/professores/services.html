@@ -9,7 +9,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="../../../_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="../../../_static/graphviz.css?v=4ae1632d" />
-    <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+    <script src="../../../_static/documentation_options.js?v=d051bb51"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -39,7 +39,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">QuerySet</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">apps.professores</span><span class="w"> </span><span class="kn">import</span> <span class="n">repositories</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.professores.models</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ContratoExterno</span><span class="p">,</span>
+    <span class="n">UsuarioEolServidor</span><span class="p">,</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="ResultadoServico">
@@ -50,6 +56,24 @@
 
     <span class="n">payload</span><span class="p">:</span> <span class="n">Any</span>
     <span class="n">status_code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span></div>
+
+
+
+<div class="viewcode-block" id="obter_contratos_externos">
+<a class="viewcode-back" href="../../../api.html#apps.professores.services.obter_contratos_externos">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">obter_contratos_externos</span><span class="p">(</span>
+    <span class="n">cpf</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">codigos_funcoes_externas</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QuerySet</span><span class="p">[</span><span class="n">ContratoExterno</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Retorna contratos externos para o CPF e as funções informadas.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cpf: CPF da pessoa, com 11 dígitos sem pontuação.</span>
+<span class="sd">        codigos_funcoes_externas: Códigos das funções externas consultadas.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        QuerySet de contratos sem motivo de desligamento.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">repositories</span><span class="o">.</span><span class="n">obter_contratos_externos</span><span class="p">(</span><span class="n">cpf</span><span class="p">,</span> <span class="n">codigos_funcoes_externas</span><span class="p">)</span></div>
 
 
 
@@ -259,6 +283,44 @@
 <span class="sd">        Dados encontrados ou ``None`` quando não houver resultado.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">repositories</span><span class="o">.</span><span class="n">buscar_por_rf_dre_ue</span><span class="p">(</span>
+        <span class="n">codigo_rf</span><span class="p">,</span>
+        <span class="n">ano_letivo</span><span class="p">,</span>
+        <span class="n">ue_id</span><span class="o">=</span><span class="n">ue_id</span><span class="p">,</span>
+        <span class="n">buscar_outros_cargos</span><span class="o">=</span><span class="n">buscar_outros_cargos</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="buscar_professor_por_rf">
+<a class="viewcode-back" href="../../../api.html#apps.professores.services.buscar_professor_por_rf">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">buscar_professor_por_rf</span><span class="p">(</span>
+    <span class="n">codigo_rf</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">ano_letivo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">dre_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ue_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">buscar_outros_cargos</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">tipo_busca</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Seleciona uma das buscas existentes, preservando suas regras.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        codigo_rf: Registro funcional ou CPF recebido na consulta.</span>
+<span class="sd">        ano_letivo: Ano letivo de referência.</span>
+<span class="sd">        dre_id: DRE recebida no contrato atual, usada para selecionar a busca.</span>
+<span class="sd">        ue_id: UE opcional da consulta com localização.</span>
+<span class="sd">        buscar_outros_cargos: Filtro interpretado pela consulta selecionada.</span>
+<span class="sd">        tipo_busca: ``rf`` ou ``rf_dre_ue``; omitido, usa a localização.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados da consulta original ou ``None`` quando não encontrados.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">tipo_busca</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">tipo_busca</span> <span class="o">=</span> <span class="s2">"rf_dre_ue"</span> <span class="k">if</span> <span class="n">dre_id</span> <span class="ow">or</span> <span class="n">ue_id</span> <span class="k">else</span> <span class="s2">"rf"</span>
+    <span class="k">if</span> <span class="n">tipo_busca</span> <span class="o">==</span> <span class="s2">"rf"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">buscar_professor_com_atribuicao_aula_ano_letivo</span><span class="p">(</span>
+            <span class="n">codigo_rf</span><span class="p">,</span> <span class="n">ano_letivo</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">buscar_por_rf_dre_ue</span><span class="p">(</span>
         <span class="n">codigo_rf</span><span class="p">,</span>
         <span class="n">ano_letivo</span><span class="p">,</span>
         <span class="n">ue_id</span><span class="o">=</span><span class="n">ue_id</span><span class="p">,</span>
@@ -696,6 +758,288 @@
         <span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">data_referencia</span><span class="p">),</span>
     <span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_montar_funcao_atividade</span><span class="p">(</span>
+    <span class="n">registro</span><span class="p">:</span> <span class="n">UsuarioEolServidor</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Monte os dados da função de atividade do servidor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        registro: Registro funcional do servidor.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados da função de atividade ou None quando inexistente.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">registro</span><span class="o">.</span><span class="n">codigo_funcao_atividade</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"TipoEscola"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">tipo_escola_funcao_atividade</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"Codigo"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">codigo_funcao_atividade</span><span class="p">,</span>
+        <span class="s2">"Descricao"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"TipoUnidadeEducacao"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">registro</span><span class="o">.</span><span class="n">tipo_unidade_educacao_funcao_atividade</span> <span class="ow">or</span> <span class="mi">0</span>
+        <span class="p">),</span>
+        <span class="s2">"CodigoUe"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"DescricaoUe"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoDre"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_montar_cargo_base</span><span class="p">(</span>
+    <span class="n">registro</span><span class="p">:</span> <span class="n">UsuarioEolServidor</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Monte os dados do cargo base e sua função de atividade.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        registro: Registro funcional do servidor.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados do cargo base com seus indicadores funcionais.</span>
+<span class="sd">    """</span>
+    <span class="n">cargo</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"TipoEscola"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">tipo_escola_cargo_base</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"Id"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">cargo_base_id</span><span class="p">,</span>
+        <span class="s2">"Codigo"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">cargo_base</span><span class="p">,</span>
+        <span class="s2">"Descricao"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoCargoSobrePostoReferencia"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">registro</span><span class="o">.</span><span class="n">codigo_cargo_sobreposto_referencia</span>
+        <span class="p">),</span>
+        <span class="s2">"TipoUnidadeEducacao"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">registro</span><span class="o">.</span><span class="n">tipo_unidade_educacao_base</span> <span class="ow">or</span> <span class="mi">0</span>
+        <span class="p">),</span>
+        <span class="s2">"ComponentesCurriculares"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"CodigoComponenteCurricular"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">registro</span><span class="o">.</span><span class="n">codigo_componente_curricular</span> <span class="ow">or</span> <span class="mi">0</span>
+        <span class="p">),</span>
+        <span class="s2">"CodigoTurma"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoUe"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"DescricaoUe"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoDre"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"FuncaoAtividade"</span><span class="p">:</span> <span class="n">_montar_funcao_atividade</span><span class="p">(</span><span class="n">registro</span><span class="p">),</span>
+        <span class="s2">"DataAtribuicao"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">data_atribuicao</span><span class="p">,</span>
+    <span class="p">}</span>
+
+    <span class="k">return</span> <span class="n">_complementar_cargo</span><span class="p">(</span><span class="n">cargo</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_montar_cargo_sobreposto</span><span class="p">(</span>
+    <span class="n">registro</span><span class="p">:</span> <span class="n">UsuarioEolServidor</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Monte os dados do cargo sobreposto do servidor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        registro: Registro funcional do servidor.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados do cargo sobreposto com seus indicadores funcionais.</span>
+<span class="sd">    """</span>
+    <span class="n">cargo</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"TipoEscola"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">tipo_escola_cargo_sobreposto</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"Id"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">cargo_sobreposto_objeto_id</span><span class="p">,</span>
+        <span class="s2">"Codigo"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">codigo_cargo_sobreposto</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"Descricao"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoCargoSobrePostoReferencia"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"TipoUnidadeEducacao"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">registro</span><span class="o">.</span><span class="n">tipo_unidade_educacao_sobre</span> <span class="ow">or</span> <span class="mi">0</span>
+        <span class="p">),</span>
+        <span class="s2">"ComponentesCurriculares"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"CodigoComponenteCurricular"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"CodigoTurma"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoUe"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"DescricaoUe"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoDre"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"FuncaoAtividade"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"DataAtribuicao"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+    <span class="k">return</span> <span class="n">_complementar_cargo</span><span class="p">(</span><span class="n">cargo</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_complementar_cargo</span><span class="p">(</span><span class="n">cargo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Calcula os indicadores de classificação do cargo.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cargo: Dados funcionais do cargo.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados do cargo com os indicadores de classificação.</span>
+<span class="sd">    """</span>
+    <span class="n">tipo_escola</span> <span class="o">=</span> <span class="n">cargo</span><span class="p">[</span><span class="s2">"TipoEscola"</span><span class="p">]</span>
+    <span class="n">tipo_unidade</span> <span class="o">=</span> <span class="n">cargo</span><span class="p">[</span><span class="s2">"TipoUnidadeEducacao"</span><span class="p">]</span>
+
+    <span class="n">cargo</span><span class="p">[</span><span class="s2">"PossuiCargoSobrePosto"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">cargo</span><span class="p">[</span><span class="s2">"CodigoCargoSobrePostoReferencia"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="p">)</span>
+
+    <span class="n">cargo</span><span class="p">[</span><span class="s2">"PossuiFuncaoAtividade"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">cargo</span><span class="p">[</span><span class="s2">"FuncaoAtividade"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="p">)</span>
+
+    <span class="n">cargo</span><span class="p">[</span><span class="s2">"EhCargoSgp"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tipo_escola</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span>
+
+    <span class="n">cargo</span><span class="p">[</span><span class="s2">"EhCargoEmei"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">tipo_escola</span> <span class="o">==</span> <span class="mi">2</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="n">tipo_escola</span> <span class="o">==</span> <span class="mi">17</span> <span class="ow">and</span> <span class="n">tipo_unidade</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">cargo</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_montar_usuario_eol</span><span class="p">(</span>
+    <span class="n">codigo_servidor</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">registro</span><span class="p">:</span> <span class="n">UsuarioEolServidor</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Inicialize os dados pessoais e funcionais do servidor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        codigo_servidor: Código do servidor.</span>
+<span class="sd">        registro: Registro utilizado para preencher os dados pessoais.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados do servidor com suas coleções funcionais inicializadas.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"Nome"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">nome</span> <span class="k">if</span> <span class="n">registro</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"Cpf"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">cpf</span> <span class="k">if</span> <span class="n">registro</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoRf"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">codigo_rf</span> <span class="k">if</span> <span class="n">registro</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"Cargos"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"CargosSobrePosto"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"FuncoesAtividade"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"FuncoesExternas"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"TipoLaudo"</span><span class="p">:</span> <span class="n">registro</span><span class="o">.</span><span class="n">tipo_laudo</span> <span class="k">if</span> <span class="n">registro</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"DataCessasaoLaudo"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"CodigoServidor"</span><span class="p">:</span> <span class="n">codigo_servidor</span><span class="p">,</span>
+        <span class="s2">"LaudoDreCodigo"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"LaudoUeCodigo"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"LaudoUeDescricao"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"LaudoTipoEscola"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"LaudoTipoUnidade"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_complementar_usuario_eol</span><span class="p">(</span>
+    <span class="n">usuario</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Calcula os indicadores funcionais e de laudo do servidor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        usuario: Dados pessoais e funcionais do servidor.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados do servidor com seus indicadores calculados.</span>
+<span class="sd">    """</span>
+    <span class="n">cargos</span> <span class="o">=</span> <span class="n">usuario</span><span class="p">[</span><span class="s2">"Cargos"</span><span class="p">]</span>
+    <span class="n">cargos_sobrepostos</span> <span class="o">=</span> <span class="n">usuario</span><span class="p">[</span><span class="s2">"CargosSobrePosto"</span><span class="p">]</span>
+    <span class="n">tipo_laudo</span> <span class="o">=</span> <span class="n">usuario</span><span class="p">[</span><span class="s2">"TipoLaudo"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"EhProfessorSgp"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">cargo</span><span class="p">[</span><span class="s2">"EhCargoSgp"</span><span class="p">]</span> <span class="k">for</span> <span class="n">cargo</span> <span class="ow">in</span> <span class="n">cargos</span>
+    <span class="p">)</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"PossuiCargoEmEmei"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">cargo</span><span class="p">[</span><span class="s2">"EhCargoEmei"</span><span class="p">]</span> <span class="k">for</span> <span class="n">cargo</span> <span class="ow">in</span> <span class="n">cargos</span>
+    <span class="p">)</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"PossuiCargoSobrePostoEmEmei"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">cargo</span><span class="p">[</span><span class="s2">"EhCargoEmei"</span><span class="p">]</span> <span class="k">for</span> <span class="n">cargo</span> <span class="ow">in</span> <span class="n">cargos_sobrepostos</span>
+    <span class="p">)</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"EhProfessorEmei"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">usuario</span><span class="p">[</span><span class="s2">"PossuiCargoEmEmei"</span><span class="p">]</span>
+        <span class="ow">or</span> <span class="n">usuario</span><span class="p">[</span><span class="s2">"PossuiCargoSobrePostoEmEmei"</span><span class="p">]</span>
+    <span class="p">)</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"LaudoEhValido"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"PossuiLaudoAtivo"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">tipo_laudo</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"EhProfessorReadaptado"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tipo_laudo</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"R"</span>
+
+    <span class="n">usuario</span><span class="p">[</span><span class="s2">"PossuiAfastamentoDefinitivo"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">tipo_laudo</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"D"</span>
+    <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">usuario</span>
+
+
+<div class="viewcode-block" id="buscar_usuario_eol">
+<a class="viewcode-back" href="../../../api.html#apps.professores.services.buscar_usuario_eol">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">buscar_usuario_eol</span><span class="p">(</span>
+    <span class="n">codigo_servidor</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">codigo_rf</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cpf</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Obtenha os dados pessoais e funcionais do servidor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        codigo_servidor: Código do servidor.</span>
+<span class="sd">        codigo_rf: Registro funcional do servidor.</span>
+<span class="sd">        cpf: CPF do servidor, com 11 dígitos sem pontuação.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dados pessoais, cargos base, cargos sobrepostos, funções de</span>
+<span class="sd">        atividade e indicadores funcionais do servidor. Retorna None</span>
+<span class="sd">        quando não houver registros correspondentes.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: Quando os identificadores forem inválidos, o</span>
+<span class="sd">            registro funcional não estiver informado ou o CPF estiver</span>
+<span class="sd">            associado a diferentes identificações funcionais.</span>
+<span class="sd">    """</span>
+    <span class="n">registros</span> <span class="o">=</span> <span class="n">repositories</span><span class="o">.</span><span class="n">buscar_usuario_eol</span><span class="p">(</span>
+        <span class="n">codigo_servidor</span><span class="o">=</span><span class="n">codigo_servidor</span><span class="p">,</span>
+        <span class="n">codigo_rf</span><span class="o">=</span><span class="n">codigo_rf</span><span class="p">,</span>
+        <span class="n">cpf</span><span class="o">=</span><span class="n">cpf</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">usuarios</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">for</span> <span class="n">registro</span> <span class="ow">in</span> <span class="n">registros</span><span class="p">:</span>
+        <span class="n">rf</span> <span class="o">=</span> <span class="n">registro</span><span class="o">.</span><span class="n">codigo_rf</span>
+
+        <span class="k">if</span> <span class="n">rf</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Registro funcional não informado."</span><span class="p">)</span>
+
+        <span class="n">chave</span> <span class="o">=</span> <span class="p">(</span><span class="n">registro</span><span class="o">.</span><span class="n">codigo_servidor</span><span class="p">,</span> <span class="n">rf</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">chave</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">usuarios</span><span class="p">:</span>
+            <span class="n">usuarios</span><span class="p">[</span><span class="n">chave</span><span class="p">]</span> <span class="o">=</span> <span class="n">_montar_usuario_eol</span><span class="p">(</span>
+                <span class="n">registro</span><span class="o">.</span><span class="n">codigo_servidor</span><span class="p">,</span>
+                <span class="n">registro</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="n">usuario</span> <span class="o">=</span> <span class="n">usuarios</span><span class="p">[</span><span class="n">chave</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">registro</span><span class="o">.</span><span class="n">cargo_base_id</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">usuario</span><span class="p">[</span><span class="s2">"Cargos"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">_montar_cargo_base</span><span class="p">(</span><span class="n">registro</span><span class="p">)</span>
+            <span class="p">)</span>
+
+        <span class="n">cargo_sobreposto_id</span> <span class="o">=</span> <span class="n">registro</span><span class="o">.</span><span class="n">cargo_sobreposto_objeto_id</span>
+
+        <span class="k">if</span> <span class="n">cargo_sobreposto_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cargo_sobreposto_id</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">usuario</span><span class="p">[</span><span class="s2">"CargosSobrePosto"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">_montar_cargo_sobreposto</span><span class="p">(</span><span class="n">registro</span><span class="p">)</span>
+            <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">cpf</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">usuarios</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"CPF associado a diferentes identificações funcionais."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">usuarios</span><span class="p">:</span>
+        <span class="n">usuario</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">usuarios</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+        <span class="k">return</span> <span class="n">_complementar_usuario_eol</span><span class="p">(</span><span class="n">usuario</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">codigo_servidor</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_complementar_usuario_eol</span><span class="p">(</span>
+            <span class="n">_montar_usuario_eol</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="k">return</span> <span class="kc">None</span></div>
+
 </pre></div>
 
           </div>
@@ -725,6 +1069,7 @@
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../funcionarios.html">Funcionários</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
 </ul>

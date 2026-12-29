@@ -10,14 +10,14 @@
     <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
-    <script src="_static/documentation_options.js?v=2346ddef"></script>
+    <script src="_static/documentation_options.js?v=d051bb51"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/translations.js?v=71a39b36"></script>
     <link rel="index" title="Índice" href="genindex.html" />
     <link rel="search" title="Buscar" href="search.html" />
     <link rel="next" title="Referência de código" href="api.html" />
-    <link rel="prev" title="SME-IntegracaoEOL Professores" href="index.html" />
+    <link rel="prev" title="Cache das consultas de Professores" href="architecture.html" />
    
   <link rel="stylesheet" href="_static/custom.css" type="text/css" />
   
@@ -67,6 +67,32 @@ ativos associados ao servidor. O retorno é consolidado para preservar os
 dados de cargo base, cargo sobreposto e função atividade sem recompor essas
 relações em tempo de resposta.</p>
 </section>
+<section id="usuarios-eol-por-codigo-do-servidor-rf-ou-cpf">
+<h2>Usuários EOL por código do servidor, RF ou CPF<a class="headerlink" href="#usuarios-eol-por-codigo-do-servidor-rf-ou-cpf" title="Link para este cabeçalho">¶</a></h2>
+<p>A consulta
+<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/v1/professores/servidores/buscar-usuario-eol/</span></code>
+retorna os dados pessoais e funcionais do servidor, incluindo cargos
+base, cargos sobrepostos, funções de atividade e informações de laudo.</p>
+<p>É obrigatório informar exatamente um dos identificadores:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">codigo_servidor</span></code>: código do servidor no EOL.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">codigo_rf</span></code>: registro funcional do servidor.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cpf</span></code>: CPF com 11 dígitos, sem pontuação.</p></li>
+</ul>
+<p>Todos os identificadores utilizam o mesmo fluxo de consulta e
+estrutura de resposta.</p>
+</section>
+<section id="contratos-externos-ativos">
+<h2>Contratos externos ativos<a class="headerlink" href="#contratos-externos-ativos" title="Link para este cabeçalho">¶</a></h2>
+<p>A consulta <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/v1/funcionarios/{cpf}/contratos-externos-ativos/</span></code>
+retorna contratos da pessoa nas funções externas informadas em
+<code class="docutils literal notranslate"><span class="pre">cd_funcao_externa</span></code>. São considerados ativos os contratos sem motivo de
+desligamento; a data de cancelamento não é usada como filtro nessa consulta.</p>
+<p>Cada contrato gera um item com a identificação da pessoa, unidade educacional,
+função e as descrições <code class="docutils literal notranslate"><span class="pre">dc_funcao_externo</span></code> e <code class="docutils literal notranslate"><span class="pre">dc_tipo_funcionario_externo</span></code>.
+As descrições podem ser nulas. Uma mesma função pode aparecer em mais de um
+contrato; sem contratos elegíveis, a consulta retorna uma lista vazia.</p>
+</section>
 <section id="conecta-formacao">
 <h2>Conecta Formação<a class="headerlink" href="#conecta-formacao" title="Link para este cabeçalho">¶</a></h2>
 <p>Os contratos do Conecta Formação usam os perfis do sistema correspondente no
@@ -113,10 +139,13 @@ origem quando não há desempate explícito entre atribuições concorrentes.</p
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Funcionários</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#identificacao-do-usuario">Identificação do usuário</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#usuarios-por-perfil">Usuários por perfil</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#cargos-por-registro-funcional">Cargos por registro funcional</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#usuarios-eol-por-codigo-do-servidor-rf-ou-cpf">Usuários EOL por código do servidor, RF ou CPF</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#contratos-externos-ativos">Contratos externos ativos</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#conecta-formacao">Conecta Formação</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#professores-por-escola-e-ano">Professores por escola e ano</a></li>
 </ul>
@@ -128,7 +157,7 @@ origem quando não há desempate explícito entre atribuições concorrentes.</p
 <h3>Related Topics</h3>
 <ul>
   <li><a href="index.html">Documentation overview</a><ul>
-      <li>Previous: <a href="index.html" title="capítulo anterior">SME-IntegracaoEOL Professores</a></li>
+      <li>Previous: <a href="architecture.html" title="capítulo anterior">Cache das consultas de Professores</a></li>
       <li>Next: <a href="api.html" title="próximo capítulo">Referência de código</a></li>
   </ul></li>
 </ul>

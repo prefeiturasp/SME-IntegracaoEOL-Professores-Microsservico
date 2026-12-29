@@ -9,7 +9,7 @@
     <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
-    <script src="_static/documentation_options.js?v=2346ddef"></script>
+    <script src="_static/documentation_options.js?v=d051bb51"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/translations.js?v=71a39b36"></script>
@@ -259,6 +259,10 @@
 </li>
       <li><a href="api.html#apps.professores.api.views.BuscaProfessoresView">BuscaProfessoresView (classe em apps.professores.api.views)</a>
 </li>
+      <li><a href="api.html#apps.professores.serializers.BuscaProfessorPorRfQuerySerializer">BuscaProfessorPorRfQuerySerializer (classe em apps.professores.serializers)</a>
+</li>
+      <li><a href="api.html#apps.professores.api.views.BuscaProfessorPorRfView">BuscaProfessorPorRfView (classe em apps.professores.api.views)</a>
+</li>
       <li><a href="api.html#apps.professores.repositories.buscar_abrangencia_funcionario_perfil">buscar_abrangencia_funcionario_perfil() (no módulo apps.professores.repositories)</a>
 
       <ul>
@@ -299,6 +303,8 @@
         <li><a href="api.html#apps.professores.services.buscar_professor_com_atribuicao_aula_ano_letivo">(no módulo apps.professores.services)</a>
 </li>
       </ul></li>
+      <li><a href="api.html#apps.professores.services.buscar_professor_por_rf">buscar_professor_por_rf() (no módulo apps.professores.services)</a>
+</li>
       <li><a href="api.html#apps.professores.repositories.buscar_professores_escola">buscar_professores_escola() (no módulo apps.professores.repositories)</a>
 
       <ul>
@@ -327,6 +333,12 @@
         <li><a href="api.html#apps.professores.services.buscar_turmas_professor_todos_anos">(no módulo apps.professores.services)</a>
 </li>
       </ul></li>
+      <li><a href="api.html#apps.professores.repositories.buscar_usuario_eol">buscar_usuario_eol() (no módulo apps.professores.repositories)</a>
+
+      <ul>
+        <li><a href="api.html#apps.professores.services.buscar_usuario_eol">(no módulo apps.professores.services)</a>
+</li>
+      </ul></li>
       <li><a href="api.html#apps.professores.api.views.BuscarAbrangenciaFuncionarioPerfilView">BuscarAbrangenciaFuncionarioPerfilView (classe em apps.professores.api.views)</a>
 </li>
       <li><a href="api.html#apps.funcionarios.serializers.BuscarFuncionariosFiltroSerializer">BuscarFuncionariosFiltroSerializer (classe em apps.funcionarios.serializers)</a>
@@ -353,6 +365,8 @@
 </li>
       <li><a href="api.html#apps.professores.api.views.BuscaTurmasAtribuidasProfessorEscolaView">BuscaTurmasAtribuidasProfessorEscolaView (classe em apps.professores.api.views)</a>
 </li>
+      <li><a href="api.html#apps.professores.api.views.BuscaUsuarioEolView">BuscaUsuarioEolView (classe em apps.professores.api.views)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -371,15 +385,21 @@
 </li>
       <li><a href="api.html#apps.funcionarios.serializers.CargoSigpaeSerializer">CargoSigpaeSerializer (classe em apps.funcionarios.serializers)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#apps.professores.serializers.AtribuicaoTurmasListaRequestSerializer.child">child (atributo apps.professores.serializers.AtribuicaoTurmasListaRequestSerializer)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#apps.funcionarios.serializers.ConectaFormacaoFiltroSerializer">ConectaFormacaoFiltroSerializer (classe em apps.funcionarios.serializers)</a>
 </li>
       <li><a href="api.html#apps.funcionarios.serializers.ConectaFormacaoSerializer">ConectaFormacaoSerializer (classe em apps.funcionarios.serializers)</a>
 </li>
       <li><a href="api.html#apps.funcionarios.api.views.ConectaFormacaoView">ConectaFormacaoView (classe em apps.funcionarios.api.views)</a>
+</li>
+      <li><a href="api.html#apps.professores.serializers.ContratoExternoFiltroSerializer">ContratoExternoFiltroSerializer (classe em apps.professores.serializers)</a>
+</li>
+      <li><a href="api.html#apps.professores.serializers.ContratoExternoSerializer">ContratoExternoSerializer (classe em apps.professores.serializers)</a>
+</li>
+      <li><a href="api.html#apps.professores.api.views.ContratosExternosView">ContratosExternosView (classe em apps.professores.api.views)</a>
 </li>
       <li><a href="api.html#apps.core.apps.CoreConfig">CoreConfig (classe em apps.core.apps)</a>
 </li>
@@ -604,6 +624,8 @@
 </li>
         <li><a href="api.html#apps.professores.api.views.BuscaProfessoresView.get">(método apps.professores.api.views.BuscaProfessoresView)</a>
 </li>
+        <li><a href="api.html#apps.professores.api.views.BuscaProfessorPorRfView.get">(método apps.professores.api.views.BuscaProfessorPorRfView)</a>
+</li>
         <li><a href="api.html#apps.professores.api.views.BuscarAbrangenciaFuncionarioPerfilView.get">(método apps.professores.api.views.BuscarAbrangenciaFuncionarioPerfilView)</a>
 </li>
         <li><a href="api.html#apps.professores.api.views.BuscarPorRfAnoLetivoView.get">(método apps.professores.api.views.BuscarPorRfAnoLetivoView)</a>
@@ -617,6 +639,10 @@
         <li><a href="api.html#apps.professores.api.views.BuscaTurmasAtribuidasEscolaView.get">(método apps.professores.api.views.BuscaTurmasAtribuidasEscolaView)</a>
 </li>
         <li><a href="api.html#apps.professores.api.views.BuscaTurmasAtribuidasProfessorEscolaView.get">(método apps.professores.api.views.BuscaTurmasAtribuidasProfessorEscolaView)</a>
+</li>
+        <li><a href="api.html#apps.professores.api.views.BuscaUsuarioEolView.get">(método apps.professores.api.views.BuscaUsuarioEolView)</a>
+</li>
+        <li><a href="api.html#apps.professores.api.views.ContratosExternosView.get">(método apps.professores.api.views.ContratosExternosView)</a>
 </li>
         <li><a href="api.html#apps.professores.api.views.DisciplinasTurmasAtribuidasUeView.get">(método apps.professores.api.views.DisciplinasTurmasAtribuidasUeView)</a>
 </li>
@@ -645,6 +671,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#apps.professores.serializers.UsuarioEolCargoSerializer.get_data_atribuicao">get_data_atribuicao() (método apps.professores.serializers.UsuarioEolCargoSerializer)</a>
+</li>
       <li><a href="api.html#apps.core.utils.get_nome">get_nome() (no módulo apps.core.utils)</a>
 </li>
   </ul></td>
@@ -762,6 +790,12 @@
 <h2 id="O">O</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#apps.professores.repositories.obter_contratos_externos">obter_contratos_externos() (no módulo apps.professores.repositories)</a>
+
+      <ul>
+        <li><a href="api.html#apps.professores.services.obter_contratos_externos">(no módulo apps.professores.services)</a>
+</li>
+      </ul></li>
       <li><a href="api.html#apps.professores.repositories.obter_nome_rf">obter_nome_rf() (no módulo apps.professores.repositories)</a>
 
       <ul>
@@ -988,14 +1022,22 @@
 </li>
       <li><a href="api.html#apps.funcionarios.serializers.UsuarioConectaFormacaoSerializer">UsuarioConectaFormacaoSerializer (classe em apps.funcionarios.serializers)</a>
 </li>
+      <li><a href="api.html#apps.professores.serializers.UsuarioEolCargoSerializer">UsuarioEolCargoSerializer (classe em apps.professores.serializers)</a>
+</li>
+      <li><a href="api.html#apps.professores.serializers.UsuarioEolConsultaSerializer">UsuarioEolConsultaSerializer (classe em apps.professores.serializers)</a>
+</li>
+      <li><a href="api.html#apps.professores.serializers.UsuarioEolFuncaoAtividadeSerializer">UsuarioEolFuncaoAtividadeSerializer (classe em apps.professores.serializers)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#apps.professores.serializers.UsuarioEolServidorSerializer">UsuarioEolServidorSerializer (classe em apps.professores.serializers)</a>
+</li>
       <li><a href="api.html#apps.funcionarios.repositories.usuarios_conecta_formacao">usuarios_conecta_formacao() (no módulo apps.funcionarios.repositories)</a>
 
       <ul>
         <li><a href="api.html#apps.funcionarios.services.usuarios_conecta_formacao">(no módulo apps.funcionarios.services)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#apps.funcionarios.repositories.usuarios_sgp_por_perfil">usuarios_sgp_por_perfil() (no módulo apps.funcionarios.repositories)</a>
 
       <ul>
@@ -1019,15 +1061,19 @@
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#apps.funcionarios.serializers.UsuariosSGPFiltroSerializer.validate">validate() (método apps.funcionarios.serializers.UsuariosSGPFiltroSerializer)</a>
+
+      <ul>
+        <li><a href="api.html#apps.professores.serializers.UsuarioEolConsultaSerializer.validate">(método apps.professores.serializers.UsuarioEolConsultaSerializer)</a>
 </li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#apps.professores.repositories.verificar_validade">verificar_validade() (no módulo apps.professores.repositories)</a>
 
       <ul>
         <li><a href="api.html#apps.professores.services.verificar_validade">(no módulo apps.professores.services)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api.html#apps.professores.api.views.VerificarValidadeView">VerificarValidadeView (classe em apps.professores.api.views)</a>
 </li>
   </ul></td>
@@ -1062,6 +1108,7 @@
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1"><a class="reference internal" href="funcionarios.html">Funcionários</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Referência de código</a></li>
 </ul>

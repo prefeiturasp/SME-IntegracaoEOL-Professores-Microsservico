@@ -9,7 +9,7 @@
     <link rel="stylesheet" type="text/css" href="../../../../_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
-    <script src="../../../../_static/documentation_options.js?v=2346ddef"></script>
+    <script src="../../../../_static/documentation_options.js?v=d051bb51"></script>
     <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../../_static/translations.js?v=71a39b36"></script>
@@ -36,7 +36,12 @@
 <span></span><span class="sd">"""Views do domínio de professores."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">drf_spectacular.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenApiTypes</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">drf_spectacular.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenApiParameter</span><span class="p">,</span> <span class="n">extend_schema</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">drf_spectacular.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">OpenApiExample</span><span class="p">,</span>
+    <span class="n">OpenApiParameter</span><span class="p">,</span>
+    <span class="n">OpenApiResponse</span><span class="p">,</span>
+    <span class="n">extend_schema</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework</span><span class="w"> </span><span class="kn">import</span> <span class="n">status</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework.response</span><span class="w"> </span><span class="kn">import</span> <span class="n">Response</span>
@@ -48,6 +53,9 @@
     <span class="n">AtribuicaoStatusSerializer</span><span class="p">,</span>
     <span class="n">AtribuicaoTurmaSerializer</span><span class="p">,</span>
     <span class="n">AutoCompleteSerializer</span><span class="p">,</span>
+    <span class="n">BuscaProfessorPorRfQuerySerializer</span><span class="p">,</span>
+    <span class="n">ContratoExternoFiltroSerializer</span><span class="p">,</span>
+    <span class="n">ContratoExternoSerializer</span><span class="p">,</span>
     <span class="n">DisciplinaTurmaAtribuidaUeSerializer</span><span class="p">,</span>
     <span class="n">NomePorRFSerializer</span><span class="p">,</span>
     <span class="n">ProfessorAtribuicaoTurmaDiscSerializer</span><span class="p">,</span>
@@ -59,10 +67,117 @@
     <span class="n">TitularTurmaSerializer</span><span class="p">,</span>
     <span class="n">TurmaAtribuidaSerializer</span><span class="p">,</span>
     <span class="n">TurmaAtribuidaUeSerializer</span><span class="p">,</span>
+    <span class="n">UsuarioEolConsultaSerializer</span><span class="p">,</span>
+    <span class="n">UsuarioEolServidorSerializer</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">_TAG_PROF</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Professores"</span><span class="p">]</span>
 <span class="n">_TAG_TITULAR</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Professores Titulares"</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="ContratosExternosView">
+<a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.ContratosExternosView">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContratosExternosView</span><span class="p">(</span><span class="n">APIView</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Lista contratos externos ativos de um CPF para as funções informadas."""</span>
+
+<div class="viewcode-block" id="ContratosExternosView.get">
+<a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.ContratosExternosView.get">[documentos]</a>
+    <span class="nd">@extend_schema</span><span class="p">(</span>
+        <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Funcionarios"</span><span class="p">],</span>
+        <span class="n">summary</span><span class="o">=</span><span class="s2">"Obter contratos externos ativos por CPF e funções externas"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Retorna os contratos externos do CPF informado, sem motivo "</span>
+            <span class="s2">"de desligamento e vinculados a uma das funções solicitadas, "</span>
+            <span class="s2">"independentemente da data de cancelamento. Cada contrato "</span>
+            <span class="s2">"gera um item; funções podem se repetir."</span>
+        <span class="p">),</span>
+        <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
+            <span class="n">OpenApiParameter</span><span class="p">(</span>
+                <span class="s2">"cpf"</span><span class="p">,</span>
+                <span class="nb">str</span><span class="p">,</span>
+                <span class="n">OpenApiParameter</span><span class="o">.</span><span class="n">PATH</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"CPF com 11 dígitos, sem pontuação."</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">OpenApiParameter</span><span class="p">(</span>
+                <span class="s2">"cd_funcao_externa"</span><span class="p">,</span>
+                <span class="p">{</span>
+                    <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+                    <span class="s2">"example"</span><span class="p">:</span> <span class="p">[],</span>
+                    <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"integer"</span><span class="p">,</span>
+                        <span class="s2">"minimum"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+                        <span class="s2">"maximum"</span><span class="p">:</span> <span class="mi">2147483647</span><span class="p">,</span>
+                    <span class="p">},</span>
+                    <span class="s2">"minItems"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+                    <span class="s2">"maxItems"</span><span class="p">:</span> <span class="mi">1000</span><span class="p">,</span>
+                <span class="p">},</span>
+                <span class="n">OpenApiParameter</span><span class="o">.</span><span class="n">QUERY</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">style</span><span class="o">=</span><span class="s2">"form"</span><span class="p">,</span>
+                <span class="n">explode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+                    <span class="s2">"Códigos das funções externas. Informe de 1 a 1000 "</span>
+                    <span class="s2">"códigos repetindo o parâmetro: "</span>
+                    <span class="s2">"cd_funcao_externa=1&amp;cd_funcao_externa=7."</span>
+                <span class="p">),</span>
+            <span class="p">),</span>
+        <span class="p">],</span>
+        <span class="n">responses</span><span class="o">=</span><span class="p">{</span>
+            <span class="mi">200</span><span class="p">:</span> <span class="n">OpenApiResponse</span><span class="p">(</span>
+                <span class="n">response</span><span class="o">=</span><span class="n">ContratoExternoSerializer</span><span class="p">(</span><span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"Contratos encontrados, ou lista vazia."</span><span class="p">,</span>
+                <span class="n">examples</span><span class="o">=</span><span class="p">[</span>
+                    <span class="n">OpenApiExample</span><span class="p">(</span>
+                        <span class="s2">"Contrato externo"</span><span class="p">,</span>
+                        <span class="n">value</span><span class="o">=</span><span class="p">{</span>
+                            <span class="s2">"pessoa_id"</span><span class="p">:</span> <span class="mi">123</span><span class="p">,</span>
+                            <span class="s2">"cpf"</span><span class="p">:</span> <span class="s2">"01234567890"</span><span class="p">,</span>
+                            <span class="s2">"nome"</span><span class="p">:</span> <span class="s2">"Nome da pessoa"</span><span class="p">,</span>
+                            <span class="s2">"ue_codigo"</span><span class="p">:</span> <span class="s2">"000532"</span><span class="p">,</span>
+                            <span class="s2">"funcao"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+                            <span class="s2">"dc_funcao_externo"</span><span class="p">:</span> <span class="s2">"Descrição da função"</span><span class="p">,</span>
+                            <span class="s2">"dc_tipo_funcionario_externo"</span><span class="p">:</span> <span class="s2">"Descrição do tipo"</span><span class="p">,</span>
+                        <span class="p">},</span>
+                        <span class="n">response_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="p">),</span>
+                <span class="p">],</span>
+            <span class="p">),</span>
+            <span class="mi">400</span><span class="p">:</span> <span class="n">OpenApiResponse</span><span class="p">(</span>
+                <span class="n">response</span><span class="o">=</span><span class="n">OpenApiTypes</span><span class="o">.</span><span class="n">OBJECT</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"CPF ou códigos de funções inválidos."</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">cpf</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Valida o CPF e retorna seus contratos externos elegíveis.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            request: Requisição com os códigos em ``cd_funcao_externa``.</span>
+<span class="sd">            cpf: CPF da pessoa informado no caminho da consulta.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Resposta HTTP com a lista de contratos encontrados.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValidationError: Quando o CPF ou os códigos de funções</span>
+<span class="sd">                não atendem aos critérios de validação.</span>
+<span class="sd">        """</span>
+        <span class="n">filtro</span> <span class="o">=</span> <span class="n">ContratoExternoFiltroSerializer</span><span class="p">(</span>
+            <span class="n">data</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"cpf"</span><span class="p">:</span> <span class="n">cpf</span><span class="p">,</span>
+                <span class="s2">"cd_funcao_externa"</span><span class="p">:</span> <span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="o">.</span><span class="n">getlist</span><span class="p">(</span>
+                    <span class="s2">"cd_funcao_externa"</span>
+                <span class="p">),</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+        <span class="n">filtro</span><span class="o">.</span><span class="n">is_valid</span><span class="p">(</span><span class="n">raise_exception</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">contratos</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">obter_contratos_externos</span><span class="p">(</span><span class="o">**</span><span class="n">filtro</span><span class="o">.</span><span class="n">validated_data</span><span class="p">)</span>
+        <span class="n">serializer</span> <span class="o">=</span> <span class="n">ContratoExternoSerializer</span><span class="p">(</span>
+            <span class="n">contratos</span><span class="p">,</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">"request"</span><span class="p">:</span> <span class="n">request</span><span class="p">}</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">serializer</span><span class="o">.</span><span class="n">data</span><span class="p">)</span></div>
+</div>
+
 
 
 <div class="viewcode-block" id="BuscaProfessoresView">
@@ -464,6 +579,89 @@
 
 
 
+<div class="viewcode-block" id="BuscaProfessorPorRfView">
+<a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.BuscaProfessorPorRfView">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">BuscaProfessorPorRfView</span><span class="p">(</span><span class="n">APIView</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Expõe um contrato único para as consultas existentes por RF."""</span>
+
+<div class="viewcode-block" id="BuscaProfessorPorRfView.get">
+<a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.BuscaProfessorPorRfView.get">[documentos]</a>
+    <span class="nd">@extend_schema</span><span class="p">(</span>
+        <span class="n">tags</span><span class="o">=</span><span class="n">_TAG_PROF</span><span class="p">,</span>
+        <span class="n">summary</span><span class="o">=</span><span class="s2">"Buscar professor por RF e ano letivo"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Localiza uma pessoa pelo RF informado e devolve somente seu "</span>
+            <span class="s2">"identificador e nome quando ela atende aos critérios da busca. "</span>
+            <span class="s2">"Mesmo que existam várias atribuições, retorna um único objeto; "</span>
+            <span class="s2">"não lista turmas, cargos ou unidades.</span><span class="se">\n\n</span><span class="s2">"</span>
+            <span class="s2">"**Busca simples (`tipo_busca=rf`):** exige atribuição de aula "</span>
+            <span class="s2">"não cancelada, iniciada até hoje, cuja disponibilização esteja "</span>
+            <span class="s2">"em aberto ou tenha ocorrido no ano informado. O ano se refere "</span>
+            <span class="s2">"à disponibilização, não ao ano da atribuição. Não aplica DRE, "</span>
+            <span class="s2">"UE ou outros cargos e não busca contratos externos.</span><span class="se">\n\n</span><span class="s2">"</span>
+            <span class="s2">"**Busca com localização (`tipo_busca=rf_dre_ue`):** exige "</span>
+            <span class="s2">"atribuição não cancelada no ano informado e, se preenchida, na "</span>
+            <span class="s2">"UE indicada. Com `buscar_outros_cargos=true`, ignora o filtro "</span>
+            <span class="s2">"de UE; isso não inclui automaticamente servidores sem aula. "</span>
+            <span class="s2">"Se não encontrar atribuição, trata o identificador como CPF "</span>
+            <span class="s2">"e procura contrato externo não cancelado, sem filtro de ano "</span>
+            <span class="s2">"ou localização. A DRE é aceita, mas não filtra a consulta.</span><span class="se">\n\n</span><span class="s2">"</span>
+            <span class="s2">"O tipo explícito prevalece. Sem tipo, DRE ou UE selecionam a "</span>
+            <span class="s2">"busca com localização; sem ambos, usa a busca simples. "</span>
+            <span class="s2">"Retorna 200 com `codigo_rf` e `nome`, ou 204 sem corpo quando "</span>
+            <span class="s2">"não há correspondência. Substitui BuscarPorRf e BuscarPorRfDreUe "</span>
+            <span class="s2">"preservando os comportamentos atuais."</span>
+        <span class="p">),</span>
+        <span class="n">parameters</span><span class="o">=</span><span class="p">[</span><span class="n">BuscaProfessorPorRfQuerySerializer</span><span class="p">],</span>
+        <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">200</span><span class="p">:</span> <span class="n">NomePorRFSerializer</span><span class="p">,</span> <span class="mi">204</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">400</span><span class="p">:</span> <span class="nb">dict</span><span class="p">},</span>
+    <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">codigo_rf</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ano_letivo</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Localiza um professor pelos critérios de atribuição da busca.</span>
+
+<span class="sd">        Recebe um RF e devolve somente identificador e nome, uma única vez,</span>
+<span class="sd">        mesmo quando há várias atribuições. Não retorna cargos, turmas ou UEs.</span>
+
+<span class="sd">        No tipo ``rf``, exige aula não cancelada e iniciada até hoje, com</span>
+<span class="sd">        disponibilização nula ou no ano informado. O ano não restringe o ano</span>
+<span class="sd">        de atribuição. Localização e outros cargos não alteram essa busca.</span>
+
+<span class="sd">        No tipo ``rf_dre_ue``, exige aula não cancelada no ano de atribuição</span>
+<span class="sd">        informado. Filtra UE, exceto com ``buscar_outros_cargos=true``, que</span>
+<span class="sd">        retira esse recorte sem passar a incluir servidores sem aula. Se não</span>
+<span class="sd">        encontrar atribuição, procura contrato externo não cancelado pelo CPF,</span>
+<span class="sd">        sem exigir ano ou localização. A DRE não é aplicada pela consulta.</span>
+
+<span class="sd">        O tipo explícito prevalece. Se omitido, a presença de DRE ou UE escolhe</span>
+<span class="sd">        ``rf_dre_ue``; sem localização, usa ``rf``. Ausência de correspondência</span>
+<span class="sd">        retorna 204 sem corpo; correspondência retorna 200 com RF/CPF e nome.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            request: Requisição com localização, outros cargos e tipo de busca.</span>
+<span class="sd">            codigo_rf: Registro funcional ou CPF recebido na consulta.</span>
+<span class="sd">            ano_letivo: Ano letivo positivo.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Resultado, ausência de conteúdo ou erro de validação.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">codigo_rf</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">ano_letivo</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"detail"</span><span class="p">:</span> <span class="s2">"É necessário informar o RF e o ano letivo."</span><span class="p">},</span>
+                <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_400_BAD_REQUEST</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">filtros</span> <span class="o">=</span> <span class="n">BuscaProfessorPorRfQuerySerializer</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="p">)</span>
+        <span class="n">filtros</span><span class="o">.</span><span class="n">is_valid</span><span class="p">(</span><span class="n">raise_exception</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">buscar_professor_por_rf</span><span class="p">(</span>
+            <span class="n">codigo_rf</span><span class="p">,</span> <span class="n">ano_letivo</span><span class="p">,</span> <span class="o">**</span><span class="n">filtros</span><span class="o">.</span><span class="n">validated_data</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">resultado</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_204_NO_CONTENT</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">resultado</span><span class="p">)</span></div>
+</div>
+
+
+
 <div class="viewcode-block" id="BuscarPorRfAnoLetivoView">
 <a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.BuscarPorRfAnoLetivoView">[documentos]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BuscarPorRfAnoLetivoView</span><span class="p">(</span><span class="n">APIView</span><span class="p">):</span>
@@ -474,6 +672,13 @@
     <span class="nd">@extend_schema</span><span class="p">(</span>
         <span class="n">tags</span><span class="o">=</span><span class="n">_TAG_PROF</span><span class="p">,</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"Buscar professor com atribuicao de aula por ano letivo."</span><span class="p">,</span>
+        <span class="n">deprecated</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Depreciado. Use GET /api/v1/professores/</span><span class="si">{codigo_rf}</span><span class="s2">/"</span>
+            <span class="s2">"anos_letivos/</span><span class="si">{ano_letivo}</span><span class="s2">/?tipo_busca=rf. O contrato novo reúne "</span>
+            <span class="s2">"as buscas com filtros opcionais e reutiliza a mesma consulta, "</span>
+            <span class="s2">"preservando suas regras. Esta rota continua compatível."</span>
+        <span class="p">),</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
             <span class="n">OpenApiParameter</span><span class="p">(</span><span class="s2">"codigo_rf"</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">OpenApiParameter</span><span class="o">.</span><span class="n">PATH</span><span class="p">),</span>
             <span class="n">OpenApiParameter</span><span class="p">(</span><span class="s2">"ano_letivo"</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">OpenApiParameter</span><span class="o">.</span><span class="n">PATH</span><span class="p">),</span>
@@ -483,12 +688,17 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">codigo_rf</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ano_letivo</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Retorna dados do professor com atribuicao de aula por ano letivo.</span>
+<span class="w">        </span><span class="sd">"""Busca identificador e nome do professor com atribuição de aula.</span>
+
+<span class="sd">        Consulta atribuições não canceladas, iniciadas até a data atual e com</span>
+<span class="sd">        disponibilização nula ou no ano informado. Esta busca não filtra pelo</span>
+<span class="sd">        ano da atribuição, por DRE, por UE ou pelo parâmetro de outros cargos.</span>
+<span class="sd">        Não executa fallback de contrato externo quando não encontra aula.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            request: Requisição HTTP recebida pela API.</span>
 <span class="sd">            codigo_rf: Registro funcional do professor ou servidor consultado.</span>
-<span class="sd">            ano_letivo: Ano letivo usado para filtrar vínculos e atribuições.</span>
+<span class="sd">            ano_letivo: Ano de referência para a disponibilização das aulas.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            Resposta HTTP com o resultado da operação.</span>
@@ -513,6 +723,13 @@
     <span class="nd">@extend_schema</span><span class="p">(</span>
         <span class="n">tags</span><span class="o">=</span><span class="n">_TAG_PROF</span><span class="p">,</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"Buscar professor por RF, DRE e UE"</span><span class="p">,</span>
+        <span class="n">deprecated</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Depreciado. Use GET /api/v1/professores/</span><span class="si">{codigo_rf}</span><span class="s2">/"</span>
+            <span class="s2">"anos_letivos/</span><span class="si">{ano_letivo}</span><span class="s2">/?tipo_busca=rf_dre_ue, inclusive sem "</span>
+            <span class="s2">"DRE/UE. O contrato novo reúne as buscas e reutiliza a mesma "</span>
+            <span class="s2">"consulta, preservando suas regras. Esta rota continua compatível."</span>
+        <span class="p">),</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
             <span class="n">OpenApiParameter</span><span class="p">(</span><span class="s2">"codigo_rf"</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">OpenApiParameter</span><span class="o">.</span><span class="n">PATH</span><span class="p">),</span>
             <span class="n">OpenApiParameter</span><span class="p">(</span><span class="s2">"ano_letivo"</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">OpenApiParameter</span><span class="o">.</span><span class="n">PATH</span><span class="p">),</span>
@@ -534,12 +751,18 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">codigo_rf</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ano_letivo</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Retorna dados do professor por registro funcional.</span>
+<span class="w">        </span><span class="sd">"""Busca identificador e nome por RF e ano de atribuição.</span>
+
+<span class="sd">        Restringe atribuições não canceladas à UE informada, exceto quando</span>
+<span class="sd">        ``buscar_outros_cargos=true`` remove esse recorte. A DRE recebida não</span>
+<span class="sd">        é aplicada pela consulta atual. Na ausência de atribuição, busca um</span>
+<span class="sd">        contrato externo não cancelado pelo CPF, sem filtro de ano ou</span>
+<span class="sd">        localização.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            request: Requisição HTTP recebida pela API.</span>
-<span class="sd">            codigo_rf: Registro funcional do professor ou servidor consultado.</span>
-<span class="sd">            ano_letivo: Ano letivo usado para filtrar vínculos e atribuições.</span>
+<span class="sd">            codigo_rf: RF do professor ou CPF usado no fallback externo.</span>
+<span class="sd">            ano_letivo: Ano usado no filtro de atribuições de aula.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            Resposta HTTP com o resultado da operação.</span>
@@ -1354,6 +1577,77 @@
         <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">administradores</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_200_OK</span><span class="p">)</span></div>
 </div>
 
+
+
+<div class="viewcode-block" id="BuscaUsuarioEolView">
+<a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.BuscaUsuarioEolView">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">BuscaUsuarioEolView</span><span class="p">(</span><span class="n">APIView</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Disponibilize a consulta dos dados funcionais do servidor."""</span>
+
+<div class="viewcode-block" id="BuscaUsuarioEolView.get">
+<a class="viewcode-back" href="../../../../api.html#apps.professores.api.views.BuscaUsuarioEolView.get">[documentos]</a>
+    <span class="nd">@extend_schema</span><span class="p">(</span>
+        <span class="n">tags</span><span class="o">=</span><span class="n">_TAG_PROF</span><span class="p">,</span>
+        <span class="n">summary</span><span class="o">=</span><span class="s2">"Buscar usuário EOL por código do servidor, RF ou CPF"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Retorna os dados pessoais, cargos base, cargos "</span>
+            <span class="s2">"sobrepostos, funções de atividade e informações de "</span>
+            <span class="s2">"laudo do servidor. Informe exatamente um identificador: "</span>
+            <span class="s2">"código do servidor, RF ou CPF."</span>
+        <span class="p">),</span>
+        <span class="n">parameters</span><span class="o">=</span><span class="p">[</span><span class="n">UsuarioEolConsultaSerializer</span><span class="p">],</span>
+        <span class="n">responses</span><span class="o">=</span><span class="p">{</span>
+            <span class="mi">200</span><span class="p">:</span> <span class="n">UsuarioEolServidorSerializer</span><span class="p">,</span>
+            <span class="mi">204</span><span class="p">:</span> <span class="n">OpenApiResponse</span><span class="p">(</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"Nenhum registro encontrado."</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="mi">400</span><span class="p">:</span> <span class="n">OpenApiResponse</span><span class="p">(</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"Parâmetros de consulta inválidos."</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="mi">403</span><span class="p">:</span> <span class="n">OpenApiResponse</span><span class="p">(</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"Acesso não autorizado."</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="mi">409</span><span class="p">:</span> <span class="n">OpenApiResponse</span><span class="p">(</span>
+                <span class="n">description</span><span class="o">=</span><span class="s2">"Identificação funcional inconsistente."</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Consulte os dados pessoais e funcionais do servidor.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            request: Requisição com o identificador do servidor.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dados funcionais do servidor, resposta sem conteúdo</span>
+<span class="sd">            ou resposta de conflito de identificação.</span>
+<span class="sd">        """</span>
+        <span class="n">consulta</span> <span class="o">=</span> <span class="n">UsuarioEolConsultaSerializer</span><span class="p">(</span>
+            <span class="n">data</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">consulta</span><span class="o">.</span><span class="n">is_valid</span><span class="p">(</span><span class="n">raise_exception</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">resultado</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">buscar_usuario_eol</span><span class="p">(</span>
+                <span class="o">**</span><span class="n">consulta</span><span class="o">.</span><span class="n">validated_data</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"detail"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)},</span>
+                <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_409_CONFLICT</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">resultado</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+                <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_204_NO_CONTENT</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="n">serializer</span> <span class="o">=</span> <span class="n">UsuarioEolServidorSerializer</span><span class="p">(</span><span class="n">resultado</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">serializer</span><span class="o">.</span><span class="n">data</span><span class="p">)</span></div>
+</div>
+
 </pre></div>
 
           </div>
@@ -1383,6 +1677,7 @@
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../funcionarios.html">Funcionários</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../api.html">Referência de código</a></li>
 </ul>

@@ -9,7 +9,7 @@
     <link rel="stylesheet" type="text/css" href="../../../../_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
-    <script src="../../../../_static/documentation_options.js?v=2346ddef"></script>
+    <script src="../../../../_static/documentation_options.js?v=d051bb51"></script>
     <script src="../../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../../_static/translations.js?v=71a39b36"></script>
@@ -41,6 +41,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework.response</span><span class="w"> </span><span class="kn">import</span> <span class="n">Response</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework.views</span><span class="w"> </span><span class="kn">import</span> <span class="n">APIView</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.core.cache_leitura</span><span class="w"> </span><span class="kn">import</span> <span class="n">obter_ou_calcular</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">apps.funcionarios</span><span class="w"> </span><span class="kn">import</span> <span class="n">services</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">apps.funcionarios.serializers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BuscarFuncionariosFiltroSerializer</span><span class="p">,</span>
@@ -475,19 +476,23 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            Resposta HTTP com o resultado da operação.</span>
 <span class="sd">        """</span>
-        <span class="n">serializer</span> <span class="o">=</span> <span class="n">ConectaFormacaoFiltroSerializer</span><span class="p">(</span>
-            <span class="n">data</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">query_params</span>
-        <span class="p">)</span>
+        <span class="n">serializer</span> <span class="o">=</span> <span class="n">ConectaFormacaoFiltroSerializer</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">serializer</span><span class="o">.</span><span class="n">is_valid</span><span class="p">():</span>
             <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
                 <span class="n">serializer</span><span class="o">.</span><span class="n">errors</span><span class="p">,</span>
                 <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_400_BAD_REQUEST</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">funcionarios</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">funcionarios_conecta_formacao</span><span class="p">(</span>
-            <span class="n">serializer</span><span class="o">.</span><span class="n">validated_data</span>
+        <span class="n">filtros</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">serializer</span><span class="o">.</span><span class="n">validated_data</span><span class="p">)</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">obter_ou_calcular</span><span class="p">(</span>
+            <span class="s2">"p44"</span><span class="p">,</span>
+            <span class="n">filtros</span><span class="p">,</span>
+            <span class="k">lambda</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span>
+                <span class="n">ConectaFormacaoSerializer</span><span class="p">(</span>
+                    <span class="n">services</span><span class="o">.</span><span class="n">funcionarios_conecta_formacao</span><span class="p">(</span><span class="n">filtros</span><span class="p">),</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">data</span>
+            <span class="p">),</span>
         <span class="p">)</span>
-        <span class="n">response</span> <span class="o">=</span> <span class="n">ConectaFormacaoSerializer</span><span class="p">(</span><span class="n">funcionarios</span><span class="p">,</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">resultado</span><span class="p">)</span></div>
 </div>
 
 
@@ -563,7 +568,13 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            Resposta HTTP com o resultado da operação.</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">services</span><span class="o">.</span><span class="n">funcionarios_por_cargo</span><span class="p">(</span><span class="n">codigo_cargo</span><span class="p">))</span></div>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+            <span class="n">obter_ou_calcular</span><span class="p">(</span>
+                <span class="s2">"p47"</span><span class="p">,</span>
+                <span class="p">{</span><span class="s2">"codigo_cargo"</span><span class="p">:</span> <span class="n">codigo_cargo</span><span class="p">},</span>
+                <span class="k">lambda</span><span class="p">:</span> <span class="n">services</span><span class="o">.</span><span class="n">funcionarios_por_cargo</span><span class="p">(</span><span class="n">codigo_cargo</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span></div>
 </div>
 
 
@@ -1123,9 +1134,7 @@
         <span class="n">serializer</span> <span class="o">=</span> <span class="n">ListaTextoSerializer</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
         <span class="n">serializer</span><span class="o">.</span><span class="n">is_valid</span><span class="p">(</span><span class="n">raise_exception</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
-            <span class="n">services</span><span class="o">.</span><span class="n">buscar_por_lista_login</span><span class="p">(</span>
-                <span class="n">serializer</span><span class="o">.</span><span class="n">validated_data</span><span class="p">[</span><span class="s2">"itens"</span><span class="p">]</span>
-            <span class="p">)</span>
+            <span class="n">services</span><span class="o">.</span><span class="n">buscar_por_lista_login</span><span class="p">(</span><span class="n">serializer</span><span class="o">.</span><span class="n">validated_data</span><span class="p">[</span><span class="s2">"itens"</span><span class="p">])</span>
         <span class="p">)</span></div>
 </div>
 
@@ -1189,6 +1198,7 @@
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../funcionarios.html">Funcionários</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../api.html">Referência de código</a></li>
 </ul>

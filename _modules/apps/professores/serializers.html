@@ -9,7 +9,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="../../../_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="../../../_static/graphviz.css?v=4ae1632d" />
-    <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+    <script src="../../../_static/documentation_options.js?v=d051bb51"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -35,7 +35,70 @@
   <h1>Código-fonte para apps.professores.serializers</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Serializers do domínio de professores."""</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">django.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">drf_spectacular.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">extend_schema_field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework</span><span class="w"> </span><span class="kn">import</span> <span class="n">serializers</span>
+
+
+<div class="viewcode-block" id="ContratoExternoFiltroSerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.ContratoExternoFiltroSerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContratoExternoFiltroSerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Valida o CPF sem converter ou remover zeros à esquerda."""</span>
+
+    <span class="n">cpf</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">RegexField</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\A[0-9]</span><span class="si">{11}</span><span class="s2">\Z"</span><span class="p">,</span> <span class="n">trim_whitespace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">cd_funcao_externa</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">ListField</span><span class="p">(</span>
+        <span class="n">source</span><span class="o">=</span><span class="s2">"codigos_funcoes_externas"</span><span class="p">,</span>
+        <span class="n">child</span><span class="o">=</span><span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">min_value</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_value</span><span class="o">=</span><span class="mi">2147483647</span><span class="p">),</span>
+        <span class="n">allow_empty</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">max_length</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="s2">"Informe de 1 a 1000 códigos de funções externas."</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="ContratoExternoSerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.ContratoExternoSerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContratoExternoSerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Serializa os dados de um contrato externo."""</span>
+
+    <span class="n">pessoa_id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">cpf</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s2">"pessoa.cpf"</span><span class="p">)</span>
+    <span class="n">nome</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s2">"pessoa.nome"</span><span class="p">)</span>
+    <span class="n">ue_codigo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s2">"codigo_unidade_educacao"</span><span class="p">)</span>
+    <span class="n">funcao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s2">"codigo_funcao_externo"</span><span class="p">)</span>
+    <span class="n">dc_funcao_externo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span>
+        <span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">allow_blank</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="s2">"Descrição da função externa."</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">dc_tipo_funcionario_externo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span>
+        <span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">allow_blank</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="s2">"Descrição do tipo de funcionário externo."</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="BuscaProfessorPorRfQuerySerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.BuscaProfessorPorRfQuerySerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">BuscaProfessorPorRfQuerySerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Valida filtros da busca unificada sem alterar as consultas atuais."""</span>
+
+    <span class="n">dre_id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+    <span class="n">ue_id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+    <span class="n">buscar_outros_cargos</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">tipo_busca</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">ChoiceField</span><span class="p">(</span>
+        <span class="n">choices</span><span class="o">=</span><span class="p">(</span><span class="s2">"rf"</span><span class="p">,</span> <span class="s2">"rf_dre_ue"</span><span class="p">),</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"rf seleciona BuscarPorRf; rf_dre_ue seleciona BuscarPorRfDreUe, "</span>
+            <span class="s2">"inclusive sem filtros. Se omitido, DRE/UE selecionam rf_dre_ue; "</span>
+            <span class="s2">"sem localização, usa rf."</span>
+        <span class="p">),</span>
+    <span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="ProfessorEscolaSerializer">
@@ -307,6 +370,202 @@
     <span class="n">disciplinas_id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">()</span>
     <span class="n">turma_id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span></div>
 
+
+
+<div class="viewcode-block" id="UsuarioEolFuncaoAtividadeSerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.UsuarioEolFuncaoAtividadeSerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UsuarioEolFuncaoAtividadeSerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Serialize os dados da função de atividade."""</span>
+
+    <span class="n">TipoEscola</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">Codigo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">Descricao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">TipoUnidadeEducacao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">CodigoUe</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">DescricaoUe</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">CodigoDre</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="UsuarioEolCargoSerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.UsuarioEolCargoSerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UsuarioEolCargoSerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Serialize os dados funcionais de um cargo."""</span>
+
+    <span class="n">TipoEscola</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">Id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">Codigo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">Descricao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">PossuiCargoSobrePosto</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+
+    <span class="n">CodigoCargoSobrePostoReferencia</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span>
+        <span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">TipoUnidadeEducacao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+
+    <span class="n">ComponentesCurriculares</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">ListField</span><span class="p">(</span>
+        <span class="n">child</span><span class="o">=</span><span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(),</span>
+    <span class="p">)</span>
+
+    <span class="n">CodigoComponenteCurricular</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+    <span class="n">CodigoTurma</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">CodigoUe</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">DescricaoUe</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">CodigoDre</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">FuncaoAtividade</span> <span class="o">=</span> <span class="n">UsuarioEolFuncaoAtividadeSerializer</span><span class="p">(</span>
+        <span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">DataAtribuicao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">SerializerMethodField</span><span class="p">(</span>
+        <span class="n">method_name</span><span class="o">=</span><span class="s2">"get_data_atribuicao"</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">EhCargoEmei</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">EhCargoSgp</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">PossuiFuncaoAtividade</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+
+<div class="viewcode-block" id="UsuarioEolCargoSerializer.get_data_atribuicao">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.UsuarioEolCargoSerializer.get_data_atribuicao">[documentos]</a>
+    <span class="nd">@extend_schema_field</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+            <span class="s2">"nullable"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"example"</span><span class="p">:</span> <span class="s2">"2026-02-01T08:00:00"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_data_atribuicao</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">obj</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Formata a data de atribuição no horário local.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            obj: Dados funcionais do cargo.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Data de atribuição em ISO 8601 sem fuso horário ou None.</span>
+<span class="sd">        """</span>
+        <span class="n">data_atribuicao</span> <span class="o">=</span> <span class="n">obj</span><span class="p">[</span><span class="s2">"DataAtribuicao"</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">data_atribuicao</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="n">timezone</span><span class="o">.</span><span class="n">is_aware</span><span class="p">(</span><span class="n">data_atribuicao</span><span class="p">):</span>
+            <span class="n">data_atribuicao</span> <span class="o">=</span> <span class="n">timezone</span><span class="o">.</span><span class="n">localtime</span><span class="p">(</span><span class="n">data_atribuicao</span><span class="p">)</span>
+
+        <span class="n">data_atribuicao</span> <span class="o">=</span> <span class="n">data_atribuicao</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+        <span class="n">data_formatada</span> <span class="o">=</span> <span class="n">data_atribuicao</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="s2">"."</span> <span class="ow">in</span> <span class="n">data_formatada</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">data_formatada</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"0"</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">data_formatada</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="UsuarioEolServidorSerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.UsuarioEolServidorSerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UsuarioEolServidorSerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Serialize os dados pessoais e funcionais do servidor."""</span>
+
+    <span class="n">Nome</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">Cpf</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">CodigoRf</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">Cargos</span> <span class="o">=</span> <span class="n">UsuarioEolCargoSerializer</span><span class="p">(</span><span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">CargosSobrePosto</span> <span class="o">=</span> <span class="n">UsuarioEolCargoSerializer</span><span class="p">(</span><span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">FuncoesAtividade</span> <span class="o">=</span> <span class="n">UsuarioEolFuncaoAtividadeSerializer</span><span class="p">(</span><span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">FuncoesExternas</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">ListField</span><span class="p">(</span>
+        <span class="n">child</span><span class="o">=</span><span class="n">serializers</span><span class="o">.</span><span class="n">DictField</span><span class="p">(),</span>
+    <span class="p">)</span>
+
+    <span class="n">TipoLaudo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">DataCessasaoLaudo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">DateTimeField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">CodigoServidor</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">()</span>
+
+    <span class="n">LaudoDreCodigo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">LaudoUeCodigo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">LaudoUeDescricao</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">LaudoTipoEscola</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">LaudoTipoUnidade</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">allow_null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">EhProfessorSgp</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">PossuiCargoEmEmei</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">PossuiCargoSobrePostoEmEmei</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">EhProfessorEmei</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">EhProfessorReadaptado</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">PossuiAfastamentoDefinitivo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">LaudoEhValido</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span>
+    <span class="n">PossuiLaudoAtivo</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">BooleanField</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="UsuarioEolConsultaSerializer">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.UsuarioEolConsultaSerializer">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UsuarioEolConsultaSerializer</span><span class="p">(</span><span class="n">serializers</span><span class="o">.</span><span class="n">Serializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Valide os parâmetros de identificação do servidor."""</span>
+
+    <span class="n">codigo_servidor</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">min_value</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">max_value</span><span class="o">=</span><span class="mi">2147483647</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="s2">"Código do servidor."</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">codigo_rf</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">max_length</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="s2">"Registro funcional do servidor."</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">cpf</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">RegexField</span><span class="p">(</span>
+        <span class="n">regex</span><span class="o">=</span><span class="sa">r</span><span class="s2">"\A[0-9]</span><span class="si">{11}</span><span class="s2">\Z"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">trim_whitespace</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="s2">"CPF do servidor, contendo apenas 11 dígitos."</span><span class="p">,</span>
+    <span class="p">)</span>
+
+<div class="viewcode-block" id="UsuarioEolConsultaSerializer.validate">
+<a class="viewcode-back" href="../../../api.html#apps.professores.serializers.UsuarioEolConsultaSerializer.validate">[documentos]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">attrs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Valida a presença de um único identificador do servidor.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            attrs: Parâmetros de consulta validados.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Parâmetros de identificação do servidor.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            serializers.ValidationError: Quando forem informados</span>
+<span class="sd">                parâmetros desconhecidos ou uma quantidade de</span>
+<span class="sd">                identificadores diferente de um.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initial_data</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">serializers</span><span class="o">.</span><span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">"Foram informados parâmetros de consulta inválidos."</span>
+            <span class="p">)</span>
+
+        <span class="n">identificadores</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"codigo_servidor"</span><span class="p">),</span>
+            <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"codigo_rf"</span><span class="p">),</span>
+            <span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">),</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="n">valor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">valor</span> <span class="ow">in</span> <span class="n">identificadores</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">serializers</span><span class="o">.</span><span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">"Informe apenas o código do servidor, o RF ou o CPF."</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">attrs</span></div>
+</div>
+
 </pre></div>
 
           </div>
@@ -336,6 +595,7 @@
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../funcionarios.html">Funcionários</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
 </ul>

@@ -9,7 +9,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/basic.css?v=b08954a9" />
     <link rel="stylesheet" type="text/css" href="../../../_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="../../../_static/graphviz.css?v=4ae1632d" />
-    <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+    <script src="../../../_static/documentation_options.js?v=d051bb51"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -39,7 +39,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleNamespace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Q</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Q</span><span class="p">,</span> <span class="n">QuerySet</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">apps.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">fmt_br</span><span class="p">,</span>
@@ -57,10 +57,41 @@
     <span class="n">Professor</span><span class="p">,</span>
     <span class="n">ProfessorEscolaAno</span><span class="p">,</span>
     <span class="n">TurmaAtribuidaUe</span><span class="p">,</span>
+    <span class="n">UsuarioEolServidor</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">_CD_MOTIVO_DISPONIBILIZACAO</span> <span class="o">=</span> <span class="mi">34</span>
 <span class="n">_CD_MOTIVO_DISPONIBILIZACAO_EXTERNO_FIM_ANO_LETIVO</span> <span class="o">=</span> <span class="mi">3</span>
+
+
+<div class="viewcode-block" id="obter_contratos_externos">
+<a class="viewcode-back" href="../../../api.html#apps.professores.repositories.obter_contratos_externos">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">obter_contratos_externos</span><span class="p">(</span>
+    <span class="n">cpf</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">codigos_funcoes_externas</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QuerySet</span><span class="p">[</span><span class="n">ContratoExterno</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Consulta contratos pelo CPF e pelas funções externas informadas.</span>
+
+<span class="sd">    Retorna contratos sem motivo de desligamento, independentemente</span>
+<span class="sd">    da data de cancelamento.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cpf: CPF da pessoa, com 11 dígitos sem pontuação.</span>
+<span class="sd">        codigos_funcoes_externas: Códigos das funções externas consultadas.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        QuerySet de contratos ordenados pelo código, com a pessoa relacionada</span>
+<span class="sd">        carregada na mesma consulta.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">ContratoExterno</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
+            <span class="n">pessoa__cpf</span><span class="o">=</span><span class="n">cpf</span><span class="p">,</span>
+            <span class="n">codigo_funcao_externo__in</span><span class="o">=</span><span class="n">codigos_funcoes_externas</span><span class="p">,</span>
+            <span class="n">codigo_motivo_desligamento__isnull</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="o">.</span><span class="n">select_related</span><span class="p">(</span><span class="s2">"pessoa"</span><span class="p">)</span>
+        <span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="s2">"codigo_contrato"</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_filtrar_localizacao</span><span class="p">(</span><span class="n">qs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ue_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -1669,6 +1700,49 @@
     <span class="p">]</span>
     <span class="k">return</span> <span class="n">_normalizar_titulares</span><span class="p">(</span><span class="n">_remover_titulares_duplicados</span><span class="p">(</span><span class="n">resultado</span><span class="p">))</span></div>
 
+
+
+<div class="viewcode-block" id="buscar_usuario_eol">
+<a class="viewcode-back" href="../../../api.html#apps.professores.repositories.buscar_usuario_eol">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">buscar_usuario_eol</span><span class="p">(</span>
+    <span class="n">codigo_servidor</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">codigo_rf</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cpf</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QuerySet</span><span class="p">[</span><span class="n">UsuarioEolServidor</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Consulte os registros pessoais e funcionais do servidor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        codigo_servidor: Código do servidor.</span>
+<span class="sd">        codigo_rf: Registro funcional do servidor.</span>
+<span class="sd">        cpf: CPF do servidor, com 11 dígitos sem pontuação.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        QuerySet de registros funcionais ordenados pelo identificador.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: Quando a quantidade de identificadores informados</span>
+<span class="sd">            for diferente de um.</span>
+<span class="sd">    """</span>
+    <span class="n">identificadores</span> <span class="o">=</span> <span class="p">(</span><span class="n">codigo_servidor</span><span class="p">,</span> <span class="n">codigo_rf</span><span class="p">,</span> <span class="n">cpf</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="n">valor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">valor</span> <span class="ow">in</span> <span class="n">identificadores</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Informe apenas o código do servidor, o RF ou o CPF."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">codigo_servidor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">queryset</span> <span class="o">=</span> <span class="n">UsuarioEolServidor</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
+            <span class="n">codigo_servidor</span><span class="o">=</span><span class="n">codigo_servidor</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">codigo_rf</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">queryset</span> <span class="o">=</span> <span class="n">UsuarioEolServidor</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
+            <span class="n">codigo_rf</span><span class="o">=</span><span class="n">codigo_rf</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">queryset</span> <span class="o">=</span> <span class="n">UsuarioEolServidor</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">cpf</span><span class="o">=</span><span class="n">cpf</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">queryset</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span></div>
+
 </pre></div>
 
           </div>
@@ -1698,6 +1772,7 @@
 <script>document.getElementById('searchbox').style.display = "block"</script><h3>Navegação</h3>
 <p class="caption" role="heading"><span class="caption-text">Referência de código</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../architecture.html">Cache das consultas de Professores</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../funcionarios.html">Funcionários</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
 </ul>
