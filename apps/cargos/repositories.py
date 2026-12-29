@@ -2,7 +2,7 @@
 
 from django.db.models import QuerySet
 
-from apps.cargos.models import Cargo
+from apps.cargos.models import Cargo, CargoConcurso
 
 
 def listar_cargos() -> QuerySet[Cargo]:
@@ -10,3 +10,8 @@ def listar_cargos() -> QuerySet[Cargo]:
     return Cargo.objects.filter(dt_cancelamento__isnull=True).order_by(
         "codigo_cargo"
     )
+
+
+def listar_cargos_concurso() -> QuerySet[CargoConcurso]:
+    """Lista vínculos de concurso e cargo."""
+    return CargoConcurso.objects.all()

@@ -1,6 +1,7 @@
 """Testes dos services do dominio de professores."""
 
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -212,3 +213,23 @@ def test_turmas_atribuidas_ue_delega(monkeypatch):
 
     assert resultado == [{"codigo_turma": 10}]
     assert chamadas["args"] == ("111", [3360], "108100")
+
+
+def test_buscar_usuario_eol_sem_rf(monkeypatch):
+    """Verifique a rejeição de registros sem identificação funcional."""
+
+    def fake(**kwargs):
+        """Retorne um registro sem identificação funcional."""
+        return [SimpleNamespace(codigo_rf=None)]
+
+    monkeypatch.setattr(
+        services.repositories,
+        "buscar_usuario_eol",
+        fake,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Registro funcional não informado",
+    ):
+        services.buscar_usuario_eol(codigo_servidor=100)

@@ -1,6 +1,11 @@
 """Testes dos serializers do domínio de professores."""
 
-from apps.professores.serializers import TitularTurmaSerializer
+from datetime import datetime
+
+from apps.professores.serializers import (
+    TitularTurmaSerializer,
+    UsuarioEolCargoSerializer,
+)
 
 
 def test_titular_turma_serializer_valida_payload():
@@ -34,3 +39,17 @@ def test_titular_turma_serializer_aceita_disciplina_nula():
     serializer = TitularTurmaSerializer(data=payload)
 
     assert serializer.is_valid(), serializer.errors
+
+
+def test_usuario_eol_data_atribuicao_sem_fuso():
+    """Verifique a formatação da data de atribuição sem fuso."""
+    serializer = UsuarioEolCargoSerializer()
+
+    dados = {
+        "DataAtribuicao": datetime(2026, 2, 1, 8, 30),
+    }
+
+    assert (
+        serializer.get_data_atribuicao(dados)
+        == "2026-02-01T08:30:00"
+    )

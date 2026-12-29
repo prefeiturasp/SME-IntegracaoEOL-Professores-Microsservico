@@ -1117,3 +1117,28 @@ def test_buscar_abrangencia_exclui_atribuicao_ja_disponibilizada(db):
         for t in ue["turmas"]
     }
     assert turmas == {2110002}
+
+
+@pytest.mark.parametrize(
+    "identificadores",
+    [
+        {},
+        {"codigo_servidor": 100, "codigo_rf": "0012345"},
+        {"codigo_servidor": 100, "cpf": "00123456789"},
+        {"codigo_rf": "0012345", "cpf": "00123456789"},
+        {
+            "codigo_servidor": 100,
+            "codigo_rf": "0012345",
+            "cpf": "00123456789",
+        },
+    ],
+)
+def test_buscar_usuario_eol_identificadores_invalidos(
+    identificadores,
+):
+    """Verifique a rejeição de identificadores inconsistentes."""
+    with pytest.raises(
+        ValueError,
+        match="Informe apenas o código do servidor, o RF ou o CPF.",
+    ):
+        repositories.buscar_usuario_eol(**identificadores)

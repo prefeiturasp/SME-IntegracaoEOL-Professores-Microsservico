@@ -6,6 +6,7 @@ from apps.professores.models import (
     FuncionarioSistemaPerfil,
     Pessoa,
     Professor,
+    UsuarioEolServidor,
 )
 
 
@@ -63,3 +64,15 @@ def test_funcionario_sistema_perfil_nao_gerenciado():
     assert cpf.max_length == 50
     assert cpf.null is True
     assert cpf.blank is True
+
+
+def test_str_usuario_eol_servidor():
+    """Verifique a representação textual e os metadados do servidor."""
+    usuario = UsuarioEolServidor(
+        codigo_servidor=100,
+        codigo_rf="0012345",
+    )
+
+    assert str(usuario) == "100 - 0012345"
+    assert usuario._meta.db_table == "usuario_eol_servidor"
+    assert usuario._meta.managed is False

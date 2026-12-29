@@ -699,3 +699,51 @@ class AdministradorEscola(models.Model):
 
     def __str__(self) -> str:
         return f"{self.rf_login} @ {self.codigo_ue}"
+
+
+class UsuarioEolServidor(models.Model):
+    """Representa os dados do usuário EOL."""
+
+    id = models.BigAutoField(primary_key=True)
+
+    codigo_rf = models.CharField(max_length=7, null=True, blank=True)
+    nome = models.CharField(max_length=70, null=True, blank=True)
+    cpf = models.CharField(max_length=11, null=True, blank=True)
+    codigo_servidor = models.IntegerField()
+
+    tipo_laudo = models.CharField(max_length=1, null=True, blank=True)
+    data_cessacao_laudo = models.DateTimeField(null=True, blank=True)
+
+    cargo_id = models.IntegerField()
+    codigo_cargo_sobreposto_referencia = models.IntegerField(
+        null=True, blank=True
+    )
+    cargo_base_id = models.IntegerField()
+    codigo_componente_curricular = models.IntegerField(
+        null=True, blank=True
+    )
+    tipo_escola_cargo_base = models.IntegerField(null=True, blank=True)
+    data_atribuicao = models.DateTimeField(null=True, blank=True)
+    cargo_base = models.IntegerField()
+    tipo_unidade_educacao_base = models.IntegerField(null=True, blank=True)
+
+    cargo_sobreposto_id = models.IntegerField(null=True, blank=True)
+    cargo_sobreposto_objeto_id = models.IntegerField(null=True, blank=True)
+    tipo_escola_cargo_sobreposto = models.IntegerField(null=True, blank=True)
+    codigo_cargo_sobreposto = models.IntegerField(null=True, blank=True)
+    tipo_unidade_educacao_sobre = models.IntegerField(null=True, blank=True)
+
+    codigo_funcao_atividade = models.IntegerField(null=True, blank=True)
+    tipo_escola_funcao_atividade = models.IntegerField(null=True, blank=True)
+    tipo_unidade_educacao_funcao_atividade = models.IntegerField(
+        null=True, blank=True
+    )
+
+    class Meta:
+        app_label = "professores"
+        db_table = "usuario_eol_servidor"
+        managed = False
+
+    def __str__(self) -> str:
+        """Retorne a identificação funcional do servidor."""
+        return f"{self.codigo_servidor} - {self.codigo_rf}"

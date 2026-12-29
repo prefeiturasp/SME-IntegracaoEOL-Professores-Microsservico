@@ -7,7 +7,10 @@ from typing import Any
 from django.db.models import QuerySet
 
 from apps.professores import repositories
-from apps.professores.models import ContratoExterno
+from apps.professores.models import (
+    ContratoExterno,
+    UsuarioEolServidor,
+)
 
 
 @dataclass(frozen=True)
@@ -630,3 +633,282 @@ def titulares_por_ue(
         ue_codigo,
         date.fromisoformat(data_referencia),
     )
+
+
+def _montar_funcao_atividade(
+    registro: UsuarioEolServidor,
+) -> dict[str, Any] | None:
+    """Monte os dados da função de atividade do servidor.
+
+    Args:
+        registro: Registro funcional do servidor.
+
+    Returns:
+        Dados da função de atividade ou None quando inexistente.
+    """
+    if registro.codigo_funcao_atividade is None:
+        return None
+
+    return {
+        "TipoEscola": registro.tipo_escola_funcao_atividade or 0,
+        "Codigo": registro.codigo_funcao_atividade,
+        "Descricao": None,
+        "TipoUnidadeEducacao": (
+            registro.tipo_unidade_educacao_funcao_atividade or 0
+        ),
+        "CodigoUe": None,
+        "DescricaoUe": None,
+        "CodigoDre": None,
+    }
+
+
+def _montar_cargo_base(
+    registro: UsuarioEolServidor,
+) -> dict[str, Any]:
+    """Monte os dados do cargo base e sua função de atividade.
+
+    Args:
+        registro: Registro funcional do servidor.
+
+    Returns:
+        Dados do cargo base com seus indicadores funcionais.
+    """
+    cargo = {
+        "TipoEscola": registro.tipo_escola_cargo_base or 0,
+        "Id": registro.cargo_base_id,
+        "Codigo": registro.cargo_base,
+        "Descricao": None,
+        "CodigoCargoSobrePostoReferencia": (
+            registro.codigo_cargo_sobreposto_referencia
+        ),
+        "TipoUnidadeEducacao": (
+            registro.tipo_unidade_educacao_base or 0
+        ),
+        "ComponentesCurriculares": [],
+        "CodigoComponenteCurricular": (
+            registro.codigo_componente_curricular or 0
+        ),
+        "CodigoTurma": None,
+        "CodigoUe": None,
+        "DescricaoUe": None,
+        "CodigoDre": None,
+        "FuncaoAtividade": _montar_funcao_atividade(registro),
+        "DataAtribuicao": registro.data_atribuicao,
+    }
+
+    return _complementar_cargo(cargo)
+
+
+def _montar_cargo_sobreposto(
+    registro: UsuarioEolServidor,
+) -> dict[str, Any]:
+    """Monte os dados do cargo sobreposto do servidor.
+
+    Args:
+        registro: Registro funcional do servidor.
+
+    Returns:
+        Dados do cargo sobreposto com seus indicadores funcionais.
+    """
+    cargo = {
+        "TipoEscola": registro.tipo_escola_cargo_sobreposto or 0,
+        "Id": registro.cargo_sobreposto_objeto_id,
+        "Codigo": registro.codigo_cargo_sobreposto or 0,
+        "Descricao": None,
+        "CodigoCargoSobrePostoReferencia": None,
+        "TipoUnidadeEducacao": (
+            registro.tipo_unidade_educacao_sobre or 0
+        ),
+        "ComponentesCurriculares": [],
+        "CodigoComponenteCurricular": 0,
+        "CodigoTurma": None,
+        "CodigoUe": None,
+        "DescricaoUe": None,
+        "CodigoDre": None,
+        "FuncaoAtividade": None,
+        "DataAtribuicao": None,
+    }
+
+    return _complementar_cargo(cargo)
+
+
+def _complementar_cargo(cargo: dict[str, Any]) -> dict[str, Any]:
+    """Calcula os indicadores de classificação do cargo.
+
+    Args:
+        cargo: Dados funcionais do cargo.
+
+    Returns:
+        Dados do cargo com os indicadores de classificação.
+    """
+    tipo_escola = cargo["TipoEscola"]
+    tipo_unidade = cargo["TipoUnidadeEducacao"]
+
+    cargo["PossuiCargoSobrePosto"] = (
+        cargo["CodigoCargoSobrePostoReferencia"] is not None
+    )
+
+    cargo["PossuiFuncaoAtividade"] = (
+        cargo["FuncaoAtividade"] is not None
+    )
+
+    cargo["EhCargoSgp"] = tipo_escola in (1, 3, 4, 16)
+
+    cargo["EhCargoEmei"] = (
+        tipo_escola == 2
+        or (tipo_escola == 17 and tipo_unidade != 3)
+    )
+
+    return cargo
+
+
+def _montar_usuario_eol(
+    codigo_servidor: int,
+    registro: UsuarioEolServidor | None = None,
+) -> dict[str, Any]:
+    """Inicialize os dados pessoais e funcionais do servidor.
+
+    Args:
+        codigo_servidor: Código do servidor.
+        registro: Registro utilizado para preencher os dados pessoais.
+
+    Returns:
+        Dados do servidor com suas coleções funcionais inicializadas.
+    """
+    return {
+        "Nome": registro.nome if registro else None,
+        "Cpf": registro.cpf if registro else None,
+        "CodigoRf": registro.codigo_rf if registro else None,
+        "Cargos": [],
+        "CargosSobrePosto": [],
+        "FuncoesAtividade": [],
+        "FuncoesExternas": [],
+        "TipoLaudo": registro.tipo_laudo if registro else None,
+        "DataCessasaoLaudo": None,
+        "CodigoServidor": codigo_servidor,
+        "LaudoDreCodigo": None,
+        "LaudoUeCodigo": None,
+        "LaudoUeDescricao": None,
+        "LaudoTipoEscola": None,
+        "LaudoTipoUnidade": None,
+    }
+
+
+def _complementar_usuario_eol(
+    usuario: dict[str, Any],
+) -> dict[str, Any]:
+    """Calcula os indicadores funcionais e de laudo do servidor.
+
+    Args:
+        usuario: Dados pessoais e funcionais do servidor.
+
+    Returns:
+        Dados do servidor com seus indicadores calculados.
+    """
+    cargos = usuario["Cargos"]
+    cargos_sobrepostos = usuario["CargosSobrePosto"]
+    tipo_laudo = usuario["TipoLaudo"] or ""
+
+    usuario["EhProfessorSgp"] = any(
+        cargo["EhCargoSgp"] for cargo in cargos
+    )
+
+    usuario["PossuiCargoEmEmei"] = any(
+        cargo["EhCargoEmei"] for cargo in cargos
+    )
+
+    usuario["PossuiCargoSobrePostoEmEmei"] = any(
+        cargo["EhCargoEmei"] for cargo in cargos_sobrepostos
+    )
+
+    usuario["EhProfessorEmei"] = (
+        usuario["PossuiCargoEmEmei"]
+        or usuario["PossuiCargoSobrePostoEmEmei"]
+    )
+
+    usuario["LaudoEhValido"] = True
+
+    usuario["PossuiLaudoAtivo"] = bool(tipo_laudo.strip())
+
+    usuario["EhProfessorReadaptado"] = tipo_laudo.upper() == "R"
+
+    usuario["PossuiAfastamentoDefinitivo"] = (
+        tipo_laudo.upper() == "D"
+    )
+
+    return usuario
+
+
+def buscar_usuario_eol(
+    codigo_servidor: int | None = None,
+    codigo_rf: str | None = None,
+    cpf: str | None = None,
+) -> dict[str, Any] | None:
+    """Obtenha os dados pessoais e funcionais do servidor.
+
+    Args:
+        codigo_servidor: Código do servidor.
+        codigo_rf: Registro funcional do servidor.
+        cpf: CPF do servidor, com 11 dígitos sem pontuação.
+
+    Returns:
+        Dados pessoais, cargos base, cargos sobrepostos, funções de
+        atividade e indicadores funcionais do servidor. Retorna None
+        quando não houver registros correspondentes.
+
+    Raises:
+        ValueError: Quando os identificadores forem inválidos, o
+            registro funcional não estiver informado ou o CPF estiver
+            associado a diferentes identificações funcionais.
+    """
+    registros = repositories.buscar_usuario_eol(
+        codigo_servidor=codigo_servidor,
+        codigo_rf=codigo_rf,
+        cpf=cpf,
+    )
+
+    usuarios: dict[tuple[int, str], dict[str, Any]] = {}
+
+    for registro in registros:
+        rf = registro.codigo_rf
+
+        if rf is None:
+            raise ValueError("Registro funcional não informado.")
+
+        chave = (registro.codigo_servidor, rf)
+
+        if chave not in usuarios:
+            usuarios[chave] = _montar_usuario_eol(
+                registro.codigo_servidor,
+                registro,
+            )
+
+        usuario = usuarios[chave]
+
+        if registro.cargo_base_id > 0:
+            usuario["Cargos"].append(
+                _montar_cargo_base(registro)
+            )
+
+        cargo_sobreposto_id = registro.cargo_sobreposto_objeto_id
+
+        if cargo_sobreposto_id is not None and cargo_sobreposto_id > 0:
+            usuario["CargosSobrePosto"].append(
+                _montar_cargo_sobreposto(registro)
+            )
+
+    if cpf is not None and len(usuarios) > 1:
+        raise ValueError(
+            "CPF associado a diferentes identificações funcionais."
+        )
+
+    if usuarios:
+        usuario = next(iter(usuarios.values()))
+        return _complementar_usuario_eol(usuario)
+
+    if codigo_servidor == 0:
+        return _complementar_usuario_eol(
+            _montar_usuario_eol(0)
+        )
+
+    return None

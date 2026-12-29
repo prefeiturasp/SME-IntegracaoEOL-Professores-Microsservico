@@ -33,6 +33,22 @@ ativos associados ao servidor. O retorno é consolidado para preservar os
 dados de cargo base, cargo sobreposto e função atividade sem recompor essas
 relações em tempo de resposta.
 
+## Usuários EOL por código do servidor, RF ou CPF
+
+A consulta
+`GET /api/v1/professores/servidores/buscar-usuario-eol/`
+retorna os dados pessoais e funcionais do servidor, incluindo cargos
+base, cargos sobrepostos, funções de atividade e informações de laudo.
+
+É obrigatório informar exatamente um dos identificadores:
+
+- `codigo_servidor`: código do servidor no EOL.
+- `codigo_rf`: registro funcional do servidor.
+- `cpf`: CPF com 11 dígitos, sem pontuação.
+
+Todos os identificadores utilizam o mesmo fluxo de consulta e
+estrutura de resposta.
+
 ## Contratos externos ativos
 
 A consulta `GET /api/v1/funcionarios/{cpf}/contratos-externos-ativos/`
