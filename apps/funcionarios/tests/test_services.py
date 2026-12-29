@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.funcionarios import services
+from apps.funcionarios import repositories, services
 
 
 def test_funcionarios_por_lista_cargos_sem_cargos_usa_ue(monkeypatch):
@@ -13,7 +13,7 @@ def test_funcionarios_por_lista_cargos_sem_cargos_usa_ue(monkeypatch):
         chamadas["codigo_ue"] = codigo_ue
         return [{"codigo_rf": "7654321"}]
 
-    monkeypatch.setattr(services.repositories, "funcionarios_por_ue", fake)
+    monkeypatch.setattr(repositories, "funcionarios_por_ue", fake)
 
     resultado = services.funcionarios_por_lista_cargos("000532", [])
 
@@ -30,7 +30,7 @@ def test_supervisores_dres_delega_repository(monkeypatch):
         return [{"codigo_rf": "1111111", "nome_servidor": "Supervisor"}]
 
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "supervisores_dres",
         fake,
     )
@@ -52,7 +52,7 @@ def test_cargos_funcionario_delega_repository(monkeypatch):
         return ["vinculo"]
 
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "cargos_funcionario",
         fake,
     )
@@ -72,7 +72,7 @@ def test_funcionarios_conecta_formacao_delega_repository(monkeypatch):
         return [{"rf": "7654321"}]
 
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "funcionarios_conecta_formacao",
         fake,
     )
@@ -88,7 +88,7 @@ def test_funcionarios_conecta_formacao_delega_repository(monkeypatch):
 def test_usuarios_conecta_formacao_retorna_resultado(monkeypatch):
     """Verifica retorno de usuários do Conecta Formação."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "usuarios_conecta_formacao",
         lambda _perfis: [{"login": "0000001"}],
     )
@@ -103,7 +103,7 @@ def test_usuarios_conecta_formacao_sem_resultado_retorna_lista_vazia(
 ):
     """Verifica lista vazia quando usuários do Conecta não são encontrados."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "usuarios_conecta_formacao",
         lambda _perfis: [],
     )
@@ -134,7 +134,7 @@ def test_funcoes_query_converte_lista(monkeypatch, funcao, metodo):
         chamadas["args"] = (codigo_ue, funcoes)
         return [{"ok": True}]
 
-    monkeypatch.setattr(services.repositories, metodo, fake)
+    monkeypatch.setattr(repositories, metodo, fake)
 
     resultado = funcao("000532", ["1", "2"])
 
@@ -145,7 +145,7 @@ def test_funcoes_query_converte_lista(monkeypatch, funcao, metodo):
 def test_perfil_placeholder_invalido_retorna_resultado(monkeypatch):
     """Verifica validação de perfil placeholder."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "perfil_placeholder_invalido",
         lambda id_perfil: True,
     )
@@ -158,12 +158,12 @@ def test_perfil_placeholder_invalido_retorna_resultado(monkeypatch):
 def test_usuarios_sgp_sem_resultado_retorna_lista_vazia(monkeypatch):
     """Verifica lista vazia quando perfil nao retorna usuarios."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "perfil_placeholder_invalido",
         lambda id_perfil: False,
     )
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "usuarios_sgp_por_perfil",
         lambda *args, **kwargs: [],
     )
@@ -176,12 +176,12 @@ def test_usuarios_sgp_sem_resultado_retorna_lista_vazia(monkeypatch):
 def test_usuarios_sgp_com_dre_sem_resultado_retorna_200(monkeypatch):
     """Verifica resposta legada quando consulta por DRE vem vazia."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "perfil_placeholder_invalido",
         lambda id_perfil: False,
     )
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "usuarios_sgp_por_perfil",
         lambda *args, **kwargs: [],
     )
@@ -198,7 +198,7 @@ def test_funcionarios_sgp_dre_converte_funcao(monkeypatch):
     """Verifica conversao de funcao de atividade opcional."""
     chamadas = {}
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "perfil_placeholder_invalido",
         lambda id_perfil: False,
     )
@@ -207,7 +207,7 @@ def test_funcionarios_sgp_dre_converte_funcao(monkeypatch):
         chamadas["kwargs"] = kwargs
         return [{"codigo_rf": "7654321"}]
 
-    monkeypatch.setattr(services.repositories, "funcionarios_sgp_dre", fake)
+    monkeypatch.setattr(repositories, "funcionarios_sgp_dre", fake)
 
     resultado = services.funcionarios_sgp_dre(
         "perfil",
@@ -234,7 +234,7 @@ def test_payload_invalido_usa_lista_vazia(monkeypatch, funcao, metodo):
         chamadas["lista"] = lista
         return []
 
-    monkeypatch.setattr(services.repositories, metodo, fake)
+    monkeypatch.setattr(repositories, metodo, fake)
 
     resultado = funcao({"invalido": True})
 
@@ -254,7 +254,7 @@ def test_buscar_funcionarios_mapeia_filtros_do_payload(monkeypatch):
         }
         return [{"codigo_rf": "7654321"}]
 
-    monkeypatch.setattr(services.repositories, "buscar_funcionarios", fake)
+    monkeypatch.setattr(repositories, "buscar_funcionarios", fake)
 
     resultado = services.buscar_funcionarios(
         {
@@ -280,7 +280,7 @@ def test_buscar_funcionarios_payload_invalido_usa_dict_vazio(monkeypatch):
         chamadas["kwargs"] = (codigo_rf, codigo_ue, nome_servidor)
         return []
 
-    monkeypatch.setattr(services.repositories, "buscar_funcionarios", fake)
+    monkeypatch.setattr(repositories, "buscar_funcionarios", fake)
 
     resultado = services.buscar_funcionarios(None)
 
@@ -293,7 +293,7 @@ def test_funcionarios_por_unidade_perfis_vazio_retorna_lista_vazia(
 ):
     """Verifica lista vazia para perfis não informados por unidade."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "funcionarios_por_unidade_perfis",
         lambda *_args: [{"login": "0000001"}],
     )
@@ -308,7 +308,7 @@ def test_funcionarios_por_unidade_perfis_sem_resultado_retorna_lista_vazia(
 ):
     """Verifica lista vazia quando unidade e perfis não retornam dados."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "funcionarios_por_unidade_perfis",
         lambda *_args: [],
     )
@@ -321,7 +321,7 @@ def test_funcionarios_por_unidade_perfis_sem_resultado_retorna_lista_vazia(
 def test_logins_admins_sme_por_perfis_retorna_resultado(monkeypatch):
     """Verifica retorno de admins SME por perfis."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "logins_admins_sme_por_perfis",
         lambda _perfis: ["0000001"],
     )
@@ -336,7 +336,7 @@ def test_logins_admins_sme_por_perfis_vazio_retorna_lista_vazia(
 ):
     """Verifica lista vazia para perfis admins SME não informados."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "logins_admins_sme_por_perfis",
         lambda _perfis: ["0000001"],
     )
@@ -349,7 +349,7 @@ def test_logins_admins_sme_por_perfis_vazio_retorna_lista_vazia(
 def test_dados_sigpae_sem_dados_retorna_601(monkeypatch):
     """Verifica erro legado quando SIGPAE nao encontra dados."""
     monkeypatch.setattr(
-        services.repositories,
+        repositories,
         "dados_sigpae_por_rf",
         lambda _codigo_rf: None,
     )

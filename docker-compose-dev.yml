@@ -13,7 +13,7 @@ services:
       - .:/app
     command: >
       python -Xfrozen_modules=off -m debugpy
-      --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:8001
+      --listen 0.0.0.0:5678 manage.py runserver 0.0.0.0:${PORT_WEB:-8001}
     ports:
       - "${PORT_WEB:-8001}:${PORT_WEB:-8001}"
       - "${PORT_DEBUGPY:-5678}:${PORT_DEBUGPY:-5678}"

@@ -12,6 +12,7 @@ from apps.professores.api.views import (
     AtribuicaoTurmasListaView,
     AtribuicaoVerificarDataView,
     AutoCompleteView,
+    BuscaEtapaEnsinoServidorView,
     BuscaProfessoresAnoLetivoView,
     BuscaProfessoresView,
     BuscaProfessorPorRfView,
@@ -23,17 +24,22 @@ from apps.professores.api.views import (
     BuscarTurmasAtribuidasView,
     BuscaTurmasAtribuidasEscolaView,
     BuscaTurmasAtribuidasProfessorEscolaView,
+    BuscaTurmasAtribuidasServidorView,
+    BuscaTurmasDisponibilizadasServidorView,
     BuscaUsuarioEolView,
+    CargosAtividadesServidorView,
     DisciplinasTurmasAtribuidasUeView,
     ObterNomePeloRFView,
     ObterProfessoresAtribuidosTurmaDiscView,
     ProfessoresAtribuidosTurmaDiscDataView,
+    ResumoServidorView,
     TitularesPorTurmasView,
     TitularesPorTurmaView,
     TitularesPorUeView,
     TitularPorTurmaDisciplinaView,
     TurmasAtribuidasUeView,
     UnidadesAtribuicaoValidaView,
+    UsuarioHistoricoView,
     VerificarValidadeView,
 )
 
@@ -83,6 +89,21 @@ urlpatterns = [
         f"{_BASE_PROF}/<str:codigo_rf>/turmas/anos_letivos/",
         BuscarTurmasAtribuidasTodosAnosView.as_view(),
         name="turmas-atribuidas-todos-anos",
+    ),
+    path(
+        f"{_BASE_PROF}/<str:codigo_rf>/etapas-ensino/",
+        BuscaEtapaEnsinoServidorView.as_view(),
+        name="professor-etapas-ensino",
+    ),
+    path(
+        f"{_BASE_PROF}/<str:codigo_rf>/turmas-atribuidas/",
+        BuscaTurmasAtribuidasServidorView.as_view(),
+        name="professor-turmas-atribuidas",
+    ),
+    path(
+        f"{_BASE_PROF}/<str:codigo_rf>/turmas-disponibilizadas/",
+        BuscaTurmasDisponibilizadasServidorView.as_view(),
+        name="professor-turmas-disponibilizadas",
     ),
     path(
         "funcionarios/<str:login>/perfis/<str:id_perfil>/turmas/",
@@ -221,5 +242,20 @@ urlpatterns = [
         f"{_BASE_PROF}/servidores/buscar-usuario-eol/",
         BuscaUsuarioEolView.as_view(),
         name="usuario-eol",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/resumo/",
+        ResumoServidorView.as_view(),
+        name="servidor-resumo",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/cargos-atividades/",
+        CargosAtividadesServidorView.as_view(),
+        name="servidor-cargos-atividades",
+    ),
+    path(
+        f"{_BASE_PROF}/servidores/buscar-usuario-eol/historico/",
+        UsuarioHistoricoView.as_view(),
+        name="usuario-eol-historico",
     ),
 ]

@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
 from apps.funcionarios.api.views import (
@@ -13,7 +14,9 @@ from apps.funcionarios.api.views import (
     FuncionariosFuncoesExternasQueryView,
 )
 from apps.professores.models import (
+    AtribuicaoAula,
     CargoBaseServidor,
+    ContratoExterno,
     FuncionarioCargo,
     FuncionarioConectaFormacao,
     FuncionarioConectaModalidadeEscola,
@@ -21,7 +24,9 @@ from apps.professores.models import (
     FuncionarioUnidadeEducacional,
     FuncionarioVinculoFuncional,
     LotacaoServidor,
+    Pessoa,
     Professor,
+    ServidorVinculo,
 )
 
 pytestmark = pytest.mark.django_db
@@ -1244,3 +1249,187 @@ class TestDadosSigpae:
         res = anon.get(f"{_BASE}/funcionarios/DadosSigpae/0000001/")
 
         assert res.status_code == 403
+
+
+_RESUMO_CPF = "/api/v1/funcionarios/resumo/"
+
+
+def test_resumo_externo_por_cpf(client, django_assert_num_queries):
+    """Inclui desligados e cancelados sem repetir combinações idênticas."""
+    pessoa = Pessoa.objects.create(
+        codigo_pessoa=1, cpf="00123456789", nome="Ana", nome_social="Maria"
+    )
+    for codigo, funcao, escola, unidade in [
+        (1, 10, 1, 2),
+        (2, 10, 1, 2),
+        (3, 20, 1, 2),
+        (4, 10, 3, 4),
+    ]:
+        ContratoExterno.objects.create(
+            codigo_contrato=codigo,
+            pessoa=pessoa,
+            codigo_tipo_funcao=99,
+            codigo_funcao_externo=funcao,
+            codigo_unidade_educacao=str(codigo),
+            codigo_tipo_escola=escola,
+            codigo_tipo_ue=unidade,
+            dt_cancelamento=date(2020, 1, 1),
+            codigo_motivo_desligamento=5,
+        )
+    with django_assert_num_queries(1):
+        resposta = client.get(_RESUMO_CPF, {"cpf": pessoa.cpf})
+    assert resposta.status_code == 200
+    assert resposta.json() == [
+        {
+            "Rf": None,
+            "Nome": "Ana",
+            "Cpf": "00123456789",
+            "TipoEscola": escola,
+            "Cargo": cargo,
+            "TipoUnidadeEducacao": unidade,
+            "TipoLaudo": None,
+        }
+        for cargo, escola, unidade in [(10, 1, 2), (20, 1, 2), (10, 3, 4)]
+    ]
+    assert client.get(_RESUMO_CPF, {"cpf": "00000000001"}).json() == []
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"cpf": "123"}, {"cpf": "001.234.567-89"}, {"cpf": "0012345678A"}],
+)
+def test_resumo_externo_rejeita_cpf_invalido(client, params):
+    """Exige CPF sem máscara e com 11 dígitos."""
+    resposta = client.get(_RESUMO_CPF, params)
+    assert resposta.status_code == 400
+    assert "cpf" in resposta.json()
+
+
+def test_resumo_externo_exige_chave(anon, settings):
+    """Bloqueia a consulta sem a chave de API."""
+    settings.API_KEY = _API_KEY
+    assert anon.get(_RESUMO_CPF, {"cpf": "00123456789"}).status_code == 403
+
+
+_CONTEXTO = "/api/v1/funcionarios/contexto-funcional-sgp/"
+_SEM_DADOS = {
+    "usuario_atual": None,
+    "usuario_historico": None,
+    "etapas_ensino": [],
+    "turmas_atribuidas": [],
+    "turmas_disponibilizadas": [],
+    "contratos_externos": [],
+}
+
+
+@pytest.mark.parametrize("encerrada", [False, True])
+def test_contexto_sgp_por_rf(client, django_assert_num_queries, encerrada):
+    """Reutiliza as projeções individuais mesmo sem nomeação vigente."""
+    rf = "0012345"
+    ano = timezone.localdate().year
+    ServidorVinculo.objects.create(
+        codigo_servidor=12,
+        codigo_rf=rf,
+        nome="Ana",
+        origem="cargo_base",
+        cargo_base_id=42,
+        codigo_cargo=3239,
+        cargo_valido=True,
+        unidade_valida=True,
+        fim=timezone.now() if encerrada else None,
+    )
+    for periodo, etapa in [(ano, 4), (ano - 1, 5)]:
+        AtribuicaoAula.objects.create(
+            cargo_base_id=42,
+            codigo_rf=rf,
+            ano_atribuicao=periodo,
+            codigo_etapa_ensino=etapa,
+            codigo_etapa_ensino_grade=etapa,
+            codigo_turma_escola=periodo,
+            codigo_componente_curricular=138,
+            tem_turma_atribuida=True,
+            tem_etapa_atribuida=True,
+            tem_turma_disponibilizada=True,
+        )
+    with django_assert_num_queries(5):
+        resposta = client.get(_CONTEXTO, {"login": rf})
+    assert resposta.status_code == 200
+    dados = resposta.json()
+    url = f"{_BASE}/servidores/buscar-usuario-eol/"
+    atual = client.get(url, {"codigo_rf": rf})
+    assert dados["usuario_atual"] == (None if encerrada else atual.json())
+    assert dados["usuario_historico"] == client.get(
+        url + "historico/", {"codigo_servidor": 12}
+    ).json()
+    assert dados["etapas_ensino"] == [{"CD_ETAPA_ENSINO": 4}]
+    for campo in ("turmas_atribuidas", "turmas_disponibilizadas"):
+        rota = campo.replace("_", "-")
+        assert dados[campo] == client.get(f"{_BASE}/{rf}/{rota}/").json()
+        assert len(dados[campo]) == 2
+    assert dados["contratos_externos"] == []
+
+
+def test_contexto_sgp_por_cpf(client, pessoa, django_assert_num_queries):
+    """Respeita desligamentos e a seleção de uma ou várias funções."""
+    for codigo in (1, 2, 3):
+        ContratoExterno.objects.create(
+            pessoa=pessoa,
+            codigo_contrato=codigo,
+            codigo_tipo_funcao=1,
+            codigo_funcao_externo=codigo,
+            codigo_unidade_educacao="001",
+            codigo_motivo_desligamento=4 if codigo == 3 else None,
+        )
+    filtros = {"login": pessoa.cpf}
+    with django_assert_num_queries(1):
+        resposta = client.get(_CONTEXTO, filtros)
+    assert resposta.status_code == 200
+    url = f"/api/v1/funcionarios/{pessoa.cpf}/contratos-externos-ativos/"
+    contratos = client.get(url, {"cd_funcao_externa": [1, 2, 3]}).json()
+    assert resposta.json() == {**_SEM_DADOS, "contratos_externos": contratos}
+    for codigos in ([2], [1, 2], [3]):
+        params = {"cd_funcao_externa": codigos}
+        dados = client.get(_CONTEXTO, filtros | params).json()
+        assert dados["contratos_externos"] == client.get(url, params).json()
+
+
+@pytest.mark.parametrize("login", ["0012345", "00123456789"])
+def test_contexto_sgp_ausente(client, login):
+    """Preserva o formato de resposta quando não há dados."""
+    assert client.get(_CONTEXTO, {"login": login}).json() == _SEM_DADOS
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"login": "12345678"},
+        {"login": "abc"},
+        {"login": "123", "cd_funcao_externa": 1},
+        {"login": "00123456789", "cd_funcao_externa": 0},
+    ],
+)
+def test_contexto_sgp_filtros_invalidos(client, params):
+    """Rejeita login ou seleção de funções incompatível."""
+    assert client.get(_CONTEXTO, params).status_code == 400
+
+
+def test_contexto_sgp_rf_ambiguo(client):
+    """Evita mesclar cadastros distintos associados ao mesmo RF."""
+    for codigo in (1, 2):
+        ServidorVinculo.objects.create(
+            codigo_servidor=codigo,
+            codigo_rf="0012345",
+            nome="Ana",
+            origem="cargo_base",
+            cargo_base_id=codigo,
+            cargo_valido=True,
+            unidade_valida=True,
+        )
+    assert client.get(_CONTEXTO, {"login": "0012345"}).status_code == 409
+
+
+def test_contexto_sgp_sem_chave(anon, settings):
+    """Exige a chave de API para consultar o contexto."""
+    settings.API_KEY = _API_KEY
+    assert anon.get(_CONTEXTO, {"login": "0012345"}).status_code == 403

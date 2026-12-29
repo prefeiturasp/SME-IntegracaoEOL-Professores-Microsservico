@@ -6,6 +6,8 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+_DESCRICAO_RF = "Registro funcional do servidor."
+
 
 class ContratoExternoFiltroSerializer(serializers.Serializer):
     """Valida o CPF sem converter ou remover zeros à esquerda."""
@@ -38,6 +40,8 @@ class ContratoExternoSerializer(serializers.Serializer):
         allow_blank=True,
         help_text="Descrição do tipo de funcionário externo.",
     )
+    tipo_ue = serializers.IntegerField(source="codigo_tipo_ue")
+    tipo_escola = serializers.IntegerField(source="codigo_tipo_escola")
 
 
 class BuscaProfessorPorRfQuerySerializer(serializers.Serializer):
@@ -369,19 +373,39 @@ class UsuarioEolServidorSerializer(serializers.Serializer):
 
     Nome = serializers.CharField(allow_null=True)
     Cpf = serializers.CharField(allow_null=True)
-    CodigoRf = serializers.CharField(allow_null=True)
+    CodigoRf = serializers.CharField(
+        allow_null=True,
+        help_text=_DESCRICAO_RF,
+    )
 
-    Cargos = UsuarioEolCargoSerializer(many=True)
-    CargosSobrePosto = UsuarioEolCargoSerializer(many=True)
+    Cargos = UsuarioEolCargoSerializer(
+        many=True,
+        help_text="Cargos base do servidor.",
+    )
+    CargosSobrePosto = UsuarioEolCargoSerializer(
+        many=True,
+        help_text="Cargos sobrepostos às nomeações de origem.",
+    )
 
-    FuncoesAtividade = UsuarioEolFuncaoAtividadeSerializer(many=True)
+    FuncoesAtividade = UsuarioEolFuncaoAtividadeSerializer(
+        many=True,
+        help_text="Funções atividade do servidor.",
+    )
     FuncoesExternas = serializers.ListField(
         child=serializers.DictField(),
     )
 
-    TipoLaudo = serializers.CharField(allow_null=True)
-    DataCessasaoLaudo = serializers.DateTimeField(allow_null=True)
-    CodigoServidor = serializers.IntegerField()
+    TipoLaudo = serializers.CharField(
+        allow_null=True,
+        help_text="Tipo de laudo do servidor.",
+    )
+    DataCessasaoLaudo = serializers.DateTimeField(
+        allow_null=True,
+        help_text="Data de cessação do laudo.",
+    )
+    CodigoServidor = serializers.IntegerField(
+        help_text="Código do servidor no EOL.",
+    )
 
     LaudoDreCodigo = serializers.CharField(allow_null=True)
     LaudoUeCodigo = serializers.CharField(allow_null=True)
@@ -412,7 +436,7 @@ class UsuarioEolConsultaSerializer(serializers.Serializer):
     codigo_rf = serializers.CharField(
         required=False,
         max_length=7,
-        help_text="Registro funcional do servidor.",
+        help_text=_DESCRICAO_RF,
     )
 
     cpf = serializers.RegexField(
@@ -453,3 +477,141 @@ class UsuarioEolConsultaSerializer(serializers.Serializer):
             )
 
         return attrs
+
+
+class AnoAtribuicaoQuerySerializer(serializers.Serializer):
+    """Valide o filtro de ano das consultas de etapas e turmas atribuídas."""
+
+    ano_atribuicao = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Ano da atribuição. Se omitido, consulta todos os anos.",
+    )
+
+
+class AnoLetivoQuerySerializer(serializers.Serializer):
+    """Valide o filtro de ano letivo da consulta de turmas disponibilizadas."""
+
+    ano_letivo = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Ano letivo da turma. Se omitido, consulta todos os anos.",
+    )
+
+
+class EtapaEnsinoServidorSerializer(serializers.Serializer):
+    """Serialize uma etapa de ensino atribuída ao servidor."""
+
+    CD_ETAPA_ENSINO = serializers.IntegerField(source="codigo_etapa_ensino")
+
+
+class TurmaAtribuidaServidorSerializer(serializers.Serializer):
+    """Serialize uma atribuição de turma com os campos da consulta legada."""
+
+    CodigoTurma = serializers.IntegerField(source="codigo_turma_escola")
+    NomeTurma = serializers.CharField(
+        source="descricao_turma_escola", allow_null=True, allow_blank=True
+    )
+    an_letivo = serializers.IntegerField(source="ano_atribuicao")
+    DataInicioAtribuicao = serializers.DateTimeField(
+        source="data_inicio_atribuicao", allow_null=True
+    )
+    DataFimAtribuicao = serializers.DateTimeField(
+        source="data_fim_turma", allow_null=True
+    )
+    DataFimTurma = serializers.DateTimeField(
+        source="data_fim_turma", allow_null=True
+    )
+    AnoAtribuicao = serializers.IntegerField(source="ano_atribuicao")
+    CodigoRF = serializers.CharField(source="codigo_rf_normalizado")
+    DisciplinaId = serializers.IntegerField(
+        source="codigo_componente_curricular"
+    )
+
+
+class TurmaDisponibilizadaServidorSerializer(serializers.Serializer):
+    """Serialize uma turma disponibilizada com os campos da consulta legada."""
+
+    Ano = serializers.CharField(
+        source="ano_serie_disponibilizada", allow_null=True, allow_blank=True
+    )
+    AnoLetivo = serializers.IntegerField(source="ano_atribuicao")
+    Codigo = serializers.IntegerField(source="codigo_turma_escola")
+    Modalidade = serializers.CharField(
+        source="modalidade_disponibilizada", allow_null=True, allow_blank=True
+    )
+    CodigoModalidade = serializers.IntegerField(
+        source="codigo_modalidade_disponibilizada"
+    )
+    NomeTurma = serializers.CharField(
+        source="descricao_turma_escola", allow_null=True, allow_blank=True
+    )
+    Semestre = serializers.IntegerField(source="semestre_disponibilizada")
+
+
+class ServidorPorRfSerializer(serializers.Serializer):
+    """Seleciona a projeção de login pelo registro funcional."""
+
+    codigo_rf = serializers.CharField(
+        max_length=7,
+        help_text="Registro funcional. Preserve os zeros à esquerda.",
+    )
+    historico = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Aplica os critérios de turmas anteriores.",
+    )
+
+
+class ServidorPorCodigoSerializer(serializers.Serializer):
+    """Identifica o servidor para consulta de turmas anteriores."""
+
+    codigo_servidor = serializers.IntegerField(
+        min_value=0,
+        max_value=2147483647,
+        help_text="Código do servidor no EOL.",
+    )
+
+
+class ResumoServidorSerializer(serializers.Serializer):
+    """Descreve um vínculo cadastral do servidor."""
+
+    Rf = serializers.CharField(help_text=_DESCRICAO_RF)
+    Nome = serializers.CharField(help_text="Nome do servidor.")
+    Cpf = serializers.CharField(
+        allow_null=True,
+        help_text="CPF do servidor, quando disponível.",
+    )
+    TipoEscola = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do tipo de escola do vínculo.",
+    )
+    Cargo = serializers.IntegerField(help_text="Código do cargo no EOL.")
+    TipoUnidadeEducacao = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do tipo de unidade do vínculo.",
+    )
+    TipoLaudo = serializers.CharField(
+        allow_null=True,
+        help_text="Tipo de laudo associado ao vínculo.",
+    )
+
+
+class CargoAtividadeServidorSerializer(serializers.Serializer):
+    """Identifica o cargo de origem e sua função ou componente."""
+
+    CdCargo = serializers.IntegerField(help_text="Código do cargo no EOL.")
+    CdTipoFuncao = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do tipo de função atividade, quando houver.",
+    )
+    Sobreposto = serializers.BooleanField(
+        help_text="Indica se o cargo é sobreposto.",
+    )
+    CargoBase = serializers.IntegerField(
+        help_text="Identificador da nomeação de origem.",
+    )
+    ComponenteCurricular = serializers.IntegerField(
+        allow_null=True,
+        help_text="Código do componente curricular ativo, quando houver.",
+    )

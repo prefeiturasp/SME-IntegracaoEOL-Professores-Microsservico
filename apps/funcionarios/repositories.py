@@ -32,6 +32,7 @@ from apps.professores.models import (
     Professor,
     UnidadeEducacional,
 )
+from apps.professores.repositories import pessoa_com_contrato_nao_cancelado
 
 _GUID_VAZIO = "00000000-0000-0000-0000-000000000000"
 MENSAGEM_ERRO_LEGADO = (
@@ -1103,6 +1104,29 @@ def usuarios_conecta_formacao(perfis: list) -> list[dict]:
     return _deduplicar_dicts(rows)
 
 
+def buscar_resumo_por_cpf(cpf: str) -> list[dict[str, Any]]:
+    """Consulta as combinações distintas de função, escola e unidade.
+
+    Args:
+        cpf: CPF com 11 dígitos.
+
+    Returns:
+        Dados cadastrais e funcionais distintos para o CPF.
+    """
+    return list(
+        ContratoExterno.objects.filter(pessoa__cpf=cpf)
+        .values(
+            Nome=F("pessoa__nome"),
+            Cpf=F("pessoa__cpf"),
+            TipoEscola=F("codigo_tipo_escola"),
+            Cargo=F("codigo_funcao_externo"),
+            TipoUnidadeEducacao=F("codigo_tipo_ue"),
+        )
+        .distinct()
+        .order_by("TipoEscola", "Cargo", "TipoUnidadeEducacao")
+    )
+
+
 def funcionario_externo_por_cpf(cpf: str) -> list[dict] | None:
     """Retorna dados de funcionário externo por CPF.
 
@@ -1113,7 +1137,9 @@ def funcionario_externo_por_cpf(cpf: str) -> list[dict] | None:
         Contratos externos do funcionário, ou ``None`` quando não houver.
     """
     contratos = list(
-        ContratoExterno.objects.filter(pessoa__cpf=cpf)
+        ContratoExterno.objects.filter(
+            pessoa_com_contrato_nao_cancelado(), pessoa__cpf=cpf
+        )
         .select_related("pessoa")
         .order_by("codigo_contrato")
     )
@@ -1228,22 +1254,25 @@ def servidor_ativo(registro_funcional: str) -> bool:
 def dre_ue_cargo(registro_funcional: str, codigo_cargo: int) -> list[dict]:
     """Lista DRE e UE do funcionário por cargo.
 
-    A atribuição ativa é a que não teve as aulas disponibilizadas, o que a
-    origem representa com data nula. O filtro usa a data de origem porque
-    ``dt_disponibilizacao_aulas`` chega da carga já substituída pela data de
-    fim da turma quando a origem não informa valor.
+    A consulta considera atribuições de cargo de professor com data até hoje,
+    sem cancelamento e sem disponibilização na origem. O filtro usa a data
+    de origem porque ``dt_disponibilizacao_aulas`` chega da carga substituída
+    pela data de fim da turma quando a origem não informa valor.
 
     Args:
         registro_funcional: RF do funcionário consultado.
         codigo_cargo: Código do cargo usado no filtro.
 
     Returns:
-        DRE e UE de cada cargo ativo do funcionário.
+        Lista de lotações distintas com ``codigo_rf``, ``codigo_dre``,
+        ``codigo_ue`` e ``cargo`` com valor ``None``. A lista é vazia quando
+        não há lotações para os cargos que atendem ao filtro.
     """
     qs = (
         CargoBaseServidor.objects.filter(
             professor__codigo_rf=registro_funcional,
             codigo_cargo=codigo_cargo,
+            atribuicoes__cargo_professor=True,
             atribuicoes__dt_cancelamento__isnull=True,
             atribuicoes__dt_disponibilizacao_aulas_origem__isnull=True,
             atribuicoes__dt_atribuicao_aula__lte=timezone.localdate(),
@@ -1545,10 +1574,12 @@ def acesso_sondagem(codigo_rf: str) -> bool:
         codigo_rf: RF do servidor consultado.
 
     Returns:
-        ``True`` quando o servidor possui atribuição de aula.
+        ``True`` quando o servidor possui atribuição de aula em cargo de
+        professor ou ``False`` quando não possui.
     """
     return bool(
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
         ).exists()
     )

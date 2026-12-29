@@ -38,3 +38,17 @@ Configurar a URL, o ambiente e `PROFESSORES_CACHE_ENABLED=1` no MS.
 A ativação não exige migration nem alteração no ETL.
 
 Para desativar, definir `PROFESSORES_CACHE_ENABLED=0`.
+
+## Organização dos serviços
+
+As views validam os parâmetros e serializam o retorno. Os serviços compõem
+as consultas e os repositórios acessam o banco pelo ORM.
+
+| Pacote | Módulos |
+|---|---|
+| `apps.funcionarios.services` | `contexto_sgp`, `externos`, `perfis` e `consultas` |
+| `apps.professores.services` | `cadastro`, `vinculos`, `projecoes`, `cargos`, `atribuicoes`, `turmas` e `consultas` |
+
+O contexto funcional reutiliza os serviços das consultas individuais.
+Os cadastros atual e histórico compartilham as leituras de
+`servidor_vinculo` e `atribuicao_aula` por `cargo_base_id`.

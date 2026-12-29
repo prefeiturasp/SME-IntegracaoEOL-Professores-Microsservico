@@ -1,10 +1,12 @@
 """Queries do domínio de professores."""
 
-from datetime import date
+from collections.abc import Iterable
+from datetime import date, datetime
 from types import SimpleNamespace
 from typing import Any
 
-from django.db.models import Q, QuerySet
+from django.db.models import Case, Exists, OuterRef, Q, QuerySet, Value, When
+from django.db.models.functions import Trim
 
 from apps.core.utils import (
     fmt_br,
@@ -21,39 +23,67 @@ from apps.professores.models import (
     DisciplinaTurmaAtribuidaUe,
     Professor,
     ProfessorEscolaAno,
+    ServidorVinculo,
     TurmaAtribuidaUe,
-    UsuarioEolServidor,
 )
 
 _CD_MOTIVO_DISPONIBILIZACAO = 34
 _CD_MOTIVO_DISPONIBILIZACAO_EXTERNO_FIM_ANO_LETIVO = 3
 
+_ETAPAS_EJA = (2, 3, 7, 11)
+_ETAPAS_FUNDAMENTAL = (4, 5, 12, 13)
+_ETAPAS_MEDIO = (6, 8, 14, 17)
+_ETAPAS_INFANTIL = (1, 10)
+
+
+def pessoa_com_contrato_nao_cancelado(campo: str = "pessoa_id") -> Exists:
+    """Verifica se a pessoa possui algum contrato sem cancelamento.
+
+    Args:
+        campo: Caminho até o identificador da pessoa na consulta externa.
+
+    Returns:
+        Condição de existência sem multiplicar os vínculos retornados.
+    """
+    return Exists(
+        ContratoExterno.objects.filter(
+            pessoa_id=OuterRef(campo), dt_cancelamento__isnull=True
+        )
+    )
+
+
+def _atribuicoes_com_vinculo_externo() -> QuerySet[AtribuicaoExterno]:
+    """Retorna atribuições de pessoas com algum contrato não cancelado."""
+    return AtribuicaoExterno.objects.filter(
+        pessoa_com_contrato_nao_cancelado("contrato_externo__pessoa_id")
+    )
+
 
 def obter_contratos_externos(
-    cpf: str, codigos_funcoes_externas: list[int]
+    cpf: str, codigos_funcoes_externas: list[int] | None
 ) -> QuerySet[ContratoExterno]:
     """Consulta contratos pelo CPF e pelas funções externas informadas.
 
-    Retorna contratos sem motivo de desligamento, independentemente
-    da data de cancelamento.
-
     Args:
         cpf: CPF da pessoa, com 11 dígitos sem pontuação.
-        codigos_funcoes_externas: Códigos das funções externas consultadas.
+        codigos_funcoes_externas: Funções solicitadas ou todas se nulo.
 
     Returns:
         QuerySet de contratos ordenados pelo código, com a pessoa relacionada
         carregada na mesma consulta.
     """
-    return (
-        ContratoExterno.objects.filter(
-            pessoa__cpf=cpf,
-            codigo_funcao_externo__in=codigos_funcoes_externas,
-            codigo_motivo_desligamento__isnull=True,
-        )
-        .select_related("pessoa")
-        .order_by("codigo_contrato")
+    contratos = ContratoExterno.objects.filter(
+        pessoa_com_contrato_nao_cancelado(),
+        pessoa__cpf=cpf,
+        codigo_motivo_desligamento__isnull=True,
     )
+    if codigos_funcoes_externas is None:
+        contratos = contratos.filter(codigo_funcao_externo__gt=0)
+    else:
+        contratos = contratos.filter(
+            codigo_funcao_externo__in=codigos_funcoes_externas
+        )
+    return contratos.select_related("pessoa").order_by("codigo_contrato")
 
 
 def _filtrar_localizacao(qs: Any, ue_id: str | None) -> Any:
@@ -613,6 +643,7 @@ def buscar_turmas_professor_escola_ano(
         Lista de turmas efetivas e externas do professor.
     """
     efetivas_qs = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         codigo_unidade_educacao=codigo_ue,
         ano_atribuicao=ano_letivo,
     )
@@ -635,7 +666,8 @@ def buscar_turmas_professor_escola_ano(
     )
     if codigo_rf:
         externas_qs = externas_qs.filter(
-            contrato_externo__pessoa__cpf=codigo_rf
+            pessoa_com_contrato_nao_cancelado("contrato_externo__pessoa_id"),
+            contrato_externo__pessoa__cpf=codigo_rf,
         )
     else:
         externas_qs = externas_qs.filter(_filtro_turmas_anos_iniciais())
@@ -655,6 +687,7 @@ def buscar_turmas_professor(codigo_rf: str) -> list[dict]:
     """
     efetivas = _vigentes_em(
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
             ano_atribuicao=date.today().year,
         ),
@@ -682,12 +715,13 @@ def buscar_turmas_professor_ano(codigo_rf: str, ano_letivo: int) -> list[dict]:
     """
     efetivas = _vigentes_em(
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
             ano_atribuicao=ano_letivo,
         ),
         date.today(),
     ).select_related("cargo_base__professor")
-    externas = AtribuicaoExterno.objects.filter(
+    externas = _atribuicoes_com_vinculo_externo().filter(
         contrato_externo__pessoa__cpf=codigo_rf,
         ano_atribuicao=ano_letivo,
     ).select_related("contrato_externo__pessoa")
@@ -706,10 +740,11 @@ def buscar_turmas_professor_todos_anos(codigo_rf: str) -> list[dict]:
         Atribuições de turma de todos os anos letivos.
     """
     efetivas = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         cargo_base__professor__codigo_rf=codigo_rf,
         dt_cancelamento__isnull=True,
     ).select_related("cargo_base__professor")
-    externas = AtribuicaoExterno.objects.filter(
+    externas = _atribuicoes_com_vinculo_externo().filter(
         contrato_externo__pessoa__cpf=codigo_rf,
     ).select_related("contrato_externo__pessoa")
     return [_turma_atribuida_ano_row(aa) for aa in efetivas] + [
@@ -732,6 +767,7 @@ def buscar_abrangencia_funcionario_perfil(
     """
     efetivas = _vigentes_abrangencia_professor(
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=login,
         ),
         date.today(),
@@ -769,6 +805,7 @@ def buscar_professor_com_atribuicao_aula_ano_letivo(
     """
     atribuicao = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
             dt_cancelamento__isnull=True,
             dt_atribuicao_aula__lte=date.today(),
@@ -810,6 +847,7 @@ def buscar_por_rf_dre_ue(
         Dados básicos do professor encontrado ou ``None``.
     """
     atribuicoes = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         cargo_base__professor__codigo_rf=rf,
         ano_atribuicao=ano_letivo,
         dt_cancelamento__isnull=True,
@@ -853,6 +891,7 @@ def autocomplete_professores(
     # atribuição ativa. O filtro pode restringir codigos_turma_escola
     # com status in ('A','O') e dt_fim nulo.
     efetivos = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         ano_atribuicao=ano_letivo,
         dt_cancelamento__isnull=True,
         dt_disponibilizacao_aulas__isnull=True,
@@ -905,6 +944,7 @@ def buscar_por_lista_rf(ano_letivo: int, lista_rf: list[str]) -> list[dict]:
         O mesmo professor aparece N vezes se tiver N turmas.
     """
     qs = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         cargo_base__professor__codigo_rf__in=lista_rf,
         ano_atribuicao=ano_letivo,
         dt_cancelamento__isnull=True,
@@ -955,6 +995,7 @@ def unidades_com_atribuicao_valida(codigo_rf: str) -> list[str]:
     """
     return list(
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
             cargo_base__codigo_cargo=_CD_CARGO_PROF_INFANTIL_FUND_I,
             dt_cancelamento__isnull=True,
@@ -977,6 +1018,7 @@ def atribuicao_status(codigo_rf: str, codigo_turma: int) -> dict:
     """
     aa = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
         )
         .filter(_filtro_turma(codigo_turma))
@@ -1020,6 +1062,7 @@ def atribuicao_verificar_data(
         ``True`` quando existe atribuição compatível com os filtros.
     """
     qs = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         cargo_base__professor__codigo_rf=codigo_rf,
     ).filter(_filtro_turma(codigo_turma))
     if data_consulta:
@@ -1045,6 +1088,7 @@ def atribuicao_disciplina_data(
         ``True`` quando existe atribuição para turma e disciplina.
     """
     qs = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         cargo_base__professor__codigo_rf=codigo_rf,
         codigo_componente_curricular=disciplina_id,
     ).filter(_filtro_turma(codigo_turma))
@@ -1129,6 +1173,7 @@ def atribuicao_turmas_lista(
 
     aa = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             cargo_base__professor__codigo_rf=codigo_rf,
             codigo_componente_curricular=disciplina_id,
             codigo_turma_escola__in=codigos,
@@ -1159,7 +1204,7 @@ def atribuicao_turmas_lista(
             )
 
     ae = (
-        AtribuicaoExterno.objects.filter(
+        _atribuicoes_com_vinculo_externo().filter(
             contrato_externo__pessoa__cpf=codigo_rf,
             codigo_componente_curricular=disciplina_id,
             codigo_turma_escola__in=codigos,
@@ -1213,6 +1258,7 @@ def atribuicao_periodo(
         ``True`` quando existe atribuição sobreposta ao período.
     """
     base = AtribuicaoAula.objects.filter(
+        cargo_professor=True,
         cargo_base__professor__codigo_rf=codigo_rf,
         codigo_componente_curricular=componente_id,
         dt_atribuicao_aula__lte=dt_fim,
@@ -1264,6 +1310,7 @@ def professores_atribuidos_turma_disc_data(
     """
     efetivas = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             codigo_componente_curricular=disciplina_id,
         )
         .filter(_filtro_turma(codigo_turma))
@@ -1291,7 +1338,7 @@ def professores_atribuidos_turma_disc_data(
                 "nome_professor": get_nome(prof),
             }
         )
-    externas = AtribuicaoExterno.objects.filter(
+    externas = _atribuicoes_com_vinculo_externo().filter(
         codigo_componente_curricular=disciplina_id,
         codigo_turma_escola=codigo_turma,
     ).select_related("contrato_externo__pessoa")
@@ -1340,6 +1387,7 @@ def titular_por_turma_disciplina(
     """
     aa = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             codigo_componente_curricular=codigo_componente,
         )
         .filter(_filtro_turma(codigo_turma))
@@ -1374,7 +1422,9 @@ def titulares_por_turmas(codigos_turmas: list[int]) -> list[dict]:
         Lista de professores titulares das turmas informadas.
     """
     qs = (
-        _vigentes_em(AtribuicaoAula.objects, date.today())
+        _vigentes_em(
+            AtribuicaoAula.objects.filter(cargo_professor=True), date.today()
+        )
         .select_related("cargo_base__professor")
         .order_by("-dt_atribuicao_aula")
     )
@@ -1464,6 +1514,7 @@ def titulares_por_turma(
     ano_atual = date.today().year
     aa_qs = AtribuicaoAula.objects.filter(
         _filtro_turma(codigo_turma),
+        cargo_professor=True,
         ano_atribuicao=ano_atual,
         dt_cancelamento__isnull=True,
         codigo_motivo_disponibilizacao__isnull=True,
@@ -1533,6 +1584,7 @@ def titulares_por_ue(
     data_limite_disponibilizacao = date(data_referencia.year, 2, 5)
     aa_qs = (
         AtribuicaoAula.objects.filter(
+            cargo_professor=True,
             codigo_unidade_educacao=ue_codigo,
             ano_atribuicao=data_referencia.year,
             dt_cancelamento__isnull=True,
@@ -1580,41 +1632,222 @@ def titulares_por_ue(
     return _normalizar_titulares(_remover_titulares_duplicados(resultado))
 
 
-def buscar_usuario_eol(
+def _identificador_servidor(
+    codigo_servidor: int | None, codigo_rf: str | None, cpf: str | None
+) -> dict[str, int | str]:
+    """Monte o filtro único de identificação do servidor.
+
+    Args:
+        codigo_servidor: Código do servidor no EOL.
+        codigo_rf: Registro funcional.
+        cpf: CPF com 11 dígitos.
+
+    Returns:
+        Filtro por um único identificador.
+
+    Raises:
+        ValueError: Se houver mais de um identificador ou nenhum.
+    """
+    campos: dict[str, int | str | None] = {
+        "codigo_servidor": codigo_servidor,
+        "codigo_rf": codigo_rf,
+        "cpf": cpf,
+    }
+    filtro = {k: v for k, v in campos.items() if v is not None}
+    if len(filtro) != 1:
+        raise ValueError("Informe apenas o código do servidor, o RF ou o CPF.")
+    return filtro
+
+
+def buscar_vinculos_servidor(
+    *,
     codigo_servidor: int | None = None,
     codigo_rf: str | None = None,
     cpf: str | None = None,
-) -> QuerySet[UsuarioEolServidor]:
-    """Consulte os registros pessoais e funcionais do servidor.
+) -> QuerySet[ServidorVinculo]:
+    """Consulta os vínculos funcionais por código do EOL, RF ou CPF.
 
     Args:
-        codigo_servidor: Código do servidor.
-        codigo_rf: Registro funcional do servidor.
-        cpf: CPF do servidor, com 11 dígitos sem pontuação.
+        codigo_servidor: Código do servidor no EOL.
+        codigo_rf: Registro funcional.
+        cpf: CPF com 11 dígitos.
 
     Returns:
-        QuerySet de registros funcionais ordenados pelo identificador.
+        Vínculos ordenados por nomeação, sobreposto e identificador.
 
     Raises:
-        ValueError: Quando a quantidade de identificadores informados
-            for diferente de um.
+        ValueError: Se não for informado exatamente um identificador.
     """
-    identificadores = (codigo_servidor, codigo_rf, cpf)
+    filtro = _identificador_servidor(codigo_servidor, codigo_rf, cpf)
+    vinculos = ServidorVinculo.objects.filter(**filtro)
+    return vinculos.order_by("cargo_base_id", "cargo_sobreposto_id", "id")
 
-    if sum(valor is not None for valor in identificadores) != 1:
-        raise ValueError(
-            "Informe apenas o código do servidor, o RF ou o CPF."
-        )
 
-    if codigo_servidor is not None:
-        queryset = UsuarioEolServidor.objects.filter(
-            codigo_servidor=codigo_servidor,
-        )
-    elif codigo_rf is not None:
-        queryset = UsuarioEolServidor.objects.filter(
-            codigo_rf=codigo_rf,
-        )
-    else:
-        queryset = UsuarioEolServidor.objects.filter(cpf=cpf)
+def buscar_atribuicoes_por_nomeacoes(
+    ids_nomeacoes: Iterable[int],
+) -> QuerySet[AtribuicaoAula]:
+    """Consulta em lote as aulas das nomeações do servidor.
 
-    return queryset.order_by("id")
+    Args:
+        ids_nomeacoes: Identificadores dos cargos base no EOL.
+
+    Returns:
+        Atribuições com os dados de origem usados nas consultas funcionais.
+    """
+    return (
+        AtribuicaoAula.objects.filter(cargo_base_id__in=ids_nomeacoes)
+        .only(
+            "cargo_base_id",
+            "dt_cancelamento",
+            "dt_disponibilizacao_aulas_origem",
+            "ano_atribuicao",
+            "data_atribuicao_origem",
+            "tipo_escola_atribuicao",
+            "tipo_unidade_atribuicao",
+            "unidade_atribuicao_valida",
+            "codigo_componente_curricular",
+            "componente_ativo",
+        )
+        .order_by("id")
+    )
+
+
+def _atribuicoes_do_servidor(
+    codigo_rf: str, ano_atribuicao: int | None
+) -> QuerySet[AtribuicaoAula]:
+    """Selecione as atribuições pelo RF da origem e pelo ano opcional.
+
+    Remove os espaços das extremidades do RF armazenado antes da comparação.
+
+    Args:
+        codigo_rf: Registro funcional a comparar, com zeros à esquerda
+            preservados.
+        ano_atribuicao: Ano usado no filtro. Use ``None`` para todos os anos.
+
+    Returns:
+        QuerySet de atribuições anotadas com ``codigo_rf_normalizado``.
+        A consulta só é executada quando o QuerySet é avaliado.
+    """
+    atribuicoes = AtribuicaoAula.objects.annotate(
+        codigo_rf_normalizado=Trim("codigo_rf")
+    ).filter(codigo_rf_normalizado=codigo_rf)
+    if ano_atribuicao is not None:
+        atribuicoes = atribuicoes.filter(ano_atribuicao=ano_atribuicao)
+    return atribuicoes
+
+
+def buscar_etapas_ensino_servidor(
+    codigo_rf: str, ano_atribuicao: int | None = None
+) -> QuerySet[AtribuicaoAula, dict[str, int]]:
+    """Busque as etapas sinalizadas como atribuídas ao servidor.
+
+    Args:
+        codigo_rf: Registro funcional do servidor, incluindo zeros à esquerda.
+        ano_atribuicao: Ano usado no filtro. Use ``None`` para todos os anos.
+
+    Returns:
+        QuerySet avaliado sob demanda com dicionários que contêm
+        ``codigo_etapa_ensino``. Os códigos são distintos e ordenados de
+        forma crescente. O QuerySet é vazio quando não há correspondências.
+    """
+    return (
+        _atribuicoes_do_servidor(codigo_rf, ano_atribuicao)
+        .filter(tem_etapa_atribuida=True)
+        .values("codigo_etapa_ensino")
+        .order_by("codigo_etapa_ensino")
+        .distinct()
+    )
+
+
+def buscar_turmas_atribuidas_servidor(
+    codigo_rf: str, ano_atribuicao: int | None = None
+) -> QuerySet[AtribuicaoAula, dict[str, int | str | datetime | None]]:
+    """Busque as turmas sinalizadas como atribuídas ao servidor.
+
+    Args:
+        codigo_rf: Registro funcional do servidor, incluindo zeros à esquerda.
+        ano_atribuicao: Ano usado no filtro. Use ``None`` para todos os anos.
+
+    Returns:
+        QuerySet avaliado sob demanda com um dicionário por atribuição,
+        em ordem crescente de ID.
+    """
+    return (
+        _atribuicoes_do_servidor(codigo_rf, ano_atribuicao)
+        .filter(tem_turma_atribuida=True)
+        .values(
+            "codigo_turma_escola",
+            "descricao_turma_escola",
+            "ano_atribuicao",
+            "data_inicio_atribuicao",
+            "data_fim_turma",
+            "codigo_rf_normalizado",
+            "codigo_componente_curricular",
+        )
+        .order_by("id")
+    )
+
+
+def buscar_turmas_disponibilizadas_servidor(
+    codigo_rf: str, ano_letivo: int | None = None
+) -> QuerySet[AtribuicaoAula, dict[str, int | str | None]]:
+    """Busque as turmas sinalizadas como disponibilizadas ao servidor.
+
+    A etapa da grade define o nome da modalidade. A etapa e os tipos de
+    escola e turma definem o código da modalidade. Para EJA, o semestre é 2
+    quando a turma começa de julho em diante e 1 nos demais casos.
+    Outras modalidades recebem semestre 0.
+
+    Args:
+        codigo_rf: Registro funcional do servidor, incluindo zeros à esquerda.
+        ano_letivo: Ano letivo da turma, consultado em ``ano_atribuicao``.
+            Use ``None`` para consultar todos os anos.
+
+    Returns:
+        QuerySet avaliado sob demanda com dicionários distintos, ordenados
+        pelo ano letivo e pelo código da turma.
+    """
+    etapa_eja = Q(codigo_etapa_ensino_grade__in=_ETAPAS_EJA)
+    etapa_fundamental = Q(codigo_etapa_ensino_grade__in=_ETAPAS_FUNDAMENTAL)
+    etapa_medio = Q(codigo_etapa_ensino_grade__in=_ETAPAS_MEDIO)
+    etapa_infantil = Q(codigo_etapa_ensino_grade__in=_ETAPAS_INFANTIL)
+    codigo_infantil = etapa_infantil | (
+        Q(codigo_tipo_escola__in=(2, 28, 31), codigo_tipo_turma__isnull=False)
+        & ~Q(codigo_tipo_turma=1)
+    )
+
+    return (
+        _atribuicoes_do_servidor(codigo_rf, ano_letivo)
+        .filter(tem_turma_disponibilizada=True)
+        .annotate(
+            modalidade_disponibilizada=Case(
+                When(etapa_eja, then=Value("EJA")),
+                When(etapa_fundamental, then=Value("Fundamental")),
+                When(etapa_medio, then=Value("Médio")),
+                When(etapa_infantil, then=Value("Infantil")),
+            ),
+            codigo_modalidade_disponibilizada=Case(
+                When(codigo_infantil, then=Value(1)),
+                When(etapa_eja, then=Value(3)),
+                When(etapa_fundamental, then=Value(5)),
+                When(etapa_medio, then=Value(6)),
+                default=Value(0),
+            ),
+            semestre_disponibilizada=Case(
+                When(etapa_eja, dt_inicio_turma__month__gt=6, then=Value(2)),
+                When(etapa_eja, then=Value(1)),
+                default=Value(0),
+            ),
+        )
+        .values(
+            "ano_serie_disponibilizada",
+            "ano_atribuicao",
+            "codigo_turma_escola",
+            "modalidade_disponibilizada",
+            "codigo_modalidade_disponibilizada",
+            "descricao_turma_escola",
+            "semestre_disponibilizada",
+        )
+        .order_by("ano_atribuicao", "codigo_turma_escola")
+        .distinct()
+    )

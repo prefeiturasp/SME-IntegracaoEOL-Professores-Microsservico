@@ -35,9 +35,26 @@ Professores
    :members:
    :undoc-members:
 
-.. automodule:: apps.professores.services
+.. automodule:: apps.professores.services.atribuicoes
    :members:
-   :undoc-members:
+
+.. automodule:: apps.professores.services.cadastro
+   :members:
+
+.. automodule:: apps.professores.services.cargos
+   :members:
+
+.. automodule:: apps.professores.services.consultas
+   :members:
+
+.. automodule:: apps.professores.services.projecoes
+   :members:
+
+.. automodule:: apps.professores.services.turmas
+   :members:
+
+.. automodule:: apps.professores.services.vinculos
+   :members:
 
 .. automodule:: apps.professores.api.views
    :members:
@@ -65,9 +82,17 @@ Funcionários
    :members:
    :undoc-members:
 
-.. automodule:: apps.funcionarios.services
+.. automodule:: apps.funcionarios.services.consultas
    :members:
-   :undoc-members:
+
+.. automodule:: apps.funcionarios.services.contexto_sgp
+   :members:
+
+.. automodule:: apps.funcionarios.services.externos
+   :members:
+
+.. automodule:: apps.funcionarios.services.perfis
+   :members:
 
 .. automodule:: apps.funcionarios.api.views
    :members:

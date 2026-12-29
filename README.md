@@ -188,6 +188,12 @@ O resultado fica em `docs/_build/index.html` (acessível no host via volume).
 | EP-21 | GET | `/api/v1/professores/titulares/` |
 | EP-22 | GET | `/api/v1/professores/{codigoTurma}/titulares/` |
 | EP-23 | GET | `/api/v1/professores/titulares/ue/{ueCodigo}/{dataReferencia}/` |
+| Etapas de ensino por RF | GET | `/api/v1/professores/{codigo_rf}/etapas-ensino/` |
+| Turmas atribuídas por RF | GET | `/api/v1/professores/{codigo_rf}/turmas-atribuidas/` |
+| Turmas disponibilizadas por RF | GET | `/api/v1/professores/{codigo_rf}/turmas-disponibilizadas/` |
+
+Os filtros e as respostas das três consultas estão descritos em
+[Etapas de ensino e turmas do servidor](docs/funcionarios.md#etapas-de-ensino-e-turmas-do-servidor).
 
 ### Turmas (EP-24)
 
@@ -195,7 +201,7 @@ O resultado fica em `docs/_build/index.html` (acessível no host via volume).
 |----|--------|------|
 | EP-24 | GET | `/api/v1/professores/turmas/anos-letivos/{anoLetivo}/professor/{professorRf}/turmas-historicas-geral/` |
 
-### Funcionários (EP-25 a EP-39)
+### Funcionários (EP-25 a EP-40)
 
 | ID | Método | Path |
 |----|--------|------|
@@ -217,6 +223,7 @@ O resultado fica em `docs/_build/index.html` (acessível no host via volume).
 | EP-37 | GET | `/api/v1/professores/perfis/servidores/{codigoRF}/VerificaSeProfessorTemAcessoAhSondagem/` |
 | EP-38 | POST | `/api/v1/professores/funcionarios/BuscarPorListaRF/` |
 | EP-39 | POST | `/api/v1/professores/funcionarios/BuscarPorListaLogin/` |
+| EP-40 | GET | `/api/v1/funcionarios/{cpf}/contratos-externos-ativos/` |
 
 ---
 

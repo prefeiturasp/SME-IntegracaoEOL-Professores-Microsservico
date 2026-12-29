@@ -6,7 +6,7 @@ from apps.professores.models import (
     FuncionarioSistemaPerfil,
     Pessoa,
     Professor,
-    UsuarioEolServidor,
+    ServidorVinculo,
 )
 
 
@@ -66,13 +66,9 @@ def test_funcionario_sistema_perfil_nao_gerenciado():
     assert cpf.blank is True
 
 
-def test_str_usuario_eol_servidor():
+def test_str_servidor_vinculo():
     """Verifique a representação textual e os metadados do servidor."""
-    usuario = UsuarioEolServidor(
-        codigo_servidor=100,
-        codigo_rf="0012345",
-    )
-
-    assert str(usuario) == "100 - 0012345"
-    assert usuario._meta.db_table == "usuario_eol_servidor"
-    assert usuario._meta.managed is False
+    vinculo = ServidorVinculo(cargo_base_id=42, origem="cargo_base")
+    assert str(vinculo) == "42 - cargo_base"
+    assert vinculo._meta.db_table == "servidor_vinculo"
+    assert vinculo._meta.managed is False

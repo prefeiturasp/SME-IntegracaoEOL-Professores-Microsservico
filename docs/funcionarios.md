@@ -1,8 +1,17 @@
 # Funcionários
 
-Os contratos de funcionários preservam a leitura de vínculos ativos de
-servidores e funcionários externos por unidade, cargo, perfil e filtros de
-busca.
+As consultas de funcionários e servidores exigem a chave de API no
+cabeçalho `X-API-Key`. Escolha o contexto funcional para reunir os dados
+de acesso ou a consulta específica para um vínculo, contrato ou turma.
+
+```{toctree}
+:maxdepth: 2
+
+funcionarios/contexto_funcional_sgp
+funcionarios/servidores
+funcionarios/externos
+funcionarios/turmas
+```
 
 ## Identificação do usuário
 
@@ -32,34 +41,6 @@ A consulta de cargos por registro funcional retorna os vínculos funcionais
 ativos associados ao servidor. O retorno é consolidado para preservar os
 dados de cargo base, cargo sobreposto e função atividade sem recompor essas
 relações em tempo de resposta.
-
-## Usuários EOL por código do servidor, RF ou CPF
-
-A consulta
-`GET /api/v1/professores/servidores/buscar-usuario-eol/`
-retorna os dados pessoais e funcionais do servidor, incluindo cargos
-base, cargos sobrepostos, funções de atividade e informações de laudo.
-
-É obrigatório informar exatamente um dos identificadores:
-
-- `codigo_servidor`: código do servidor no EOL.
-- `codigo_rf`: registro funcional do servidor.
-- `cpf`: CPF com 11 dígitos, sem pontuação.
-
-Todos os identificadores utilizam o mesmo fluxo de consulta e
-estrutura de resposta.
-
-## Contratos externos ativos
-
-A consulta `GET /api/v1/funcionarios/{cpf}/contratos-externos-ativos/`
-retorna contratos da pessoa nas funções externas informadas em
-`cd_funcao_externa`. São considerados ativos os contratos sem motivo de
-desligamento; a data de cancelamento não é usada como filtro nessa consulta.
-
-Cada contrato gera um item com a identificação da pessoa, unidade educacional,
-função e as descrições `dc_funcao_externo` e `dc_tipo_funcionario_externo`.
-As descrições podem ser nulas. Uma mesma função pode aparecer em mais de um
-contrato; sem contratos elegíveis, a consulta retorna uma lista vazia.
 
 ## Conecta Formação
 
