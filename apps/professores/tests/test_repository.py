@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -1083,7 +1084,7 @@ def test_buscar_abrangencia_exclui_atribuicao_ja_disponibilizada(db):
         descricao_cargo="Professor",
         dt_posse=date(2020, 1, 1),
     )
-    hoje = date.today()
+    hoje = date(2026, 12, 15)
     comum = {
         "cargo_base": cargo,
         "codigo_unidade_educacao": "000532",
@@ -1102,13 +1103,15 @@ def test_buscar_abrangencia_exclui_atribuicao_ja_disponibilizada(db):
     )
     AtribuicaoAula.objects.create(
         codigo_turma_escola=2110002,
-        dt_disponibilizacao_aulas=date(hoje.year, 12, 22),
+        dt_disponibilizacao_aulas=hoje + timedelta(days=1),
         **comum,
     )
 
-    resultado = repositories.buscar_abrangencia_funcionario_perfil(
-        "770006", "perfil-x"
-    )
+    with patch.object(repositories, "date", wraps=date) as data:
+        data.today.return_value = hoje
+        resultado = repositories.buscar_abrangencia_funcionario_perfil(
+            "770006", "perfil-x"
+        )
 
     turmas = {
         t["codigo"]
